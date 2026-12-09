@@ -1,0 +1,36 @@
+{
+  "title": "Synthetic responsive-carrier comparison (interface example)",
+  "uncertainties": ["No in vivo efficacy conclusion is supported by the synthetic fixture."],
+  "panels": [
+    {"id":"P","role":"problem","title":"Test the carrier effect","statement":"Does carrier exposure change normalized cell association? The direction is a question, not a presupposed result.","evidence":{"quote":"Research question: does carrier exposure change normalized cell association in this synthetic comparison?","locator":"source.md line 6","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"M","role":"method","title":"Prepare, incubate, measure","statement":"Carrier preparation precedes cell incubation and fluorescence measurement. No assay sensitivity or statistical claim is supplied.","evidence":{"quote":"Carrier preparation is followed by cell incubation and fluorescence measurement.","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"R","role":"results","title":"Normalized readout","statement":"Three reported synthetic values are encoded as lengths with a zero baseline; the units are arbitrary units, not a fitted statistic.","evidence":{"quote":"The synthetic case has three explicit observations.","locator":"source.md line 8","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"C","role":"conclusion","title":"Interpret only the measured comparison","statement":"Carrier B has the highest synthetic normalized value in vitro; no in vivo efficacy conclusion is supported.","evidence":{"quote":"For this synthetic comparison, the highest normalized value occurs for Carrier B in vitro.","locator":"source.md line 12","source":"synthetic graphical-abstract interface fixture v1.0"}}
+  ],
+  "entities": [
+    {"id":"CARRIER","panel":"problem","slot":0,"label":"Carrier exposure","kind":"material","evidence":{"quote":"does carrier exposure change normalized cell association","locator":"source.md line 6","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"READOUT","panel":"problem","slot":1,"label":"Normalized cell association","kind":"result","evidence":{"quote":"normalized cell association","locator":"source.md line 6","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"PREPARATION","panel":"method","slot":0,"label":"Carrier preparation","kind":"method","evidence":{"quote":"Carrier preparation","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"INCUBATION","panel":"method","slot":1,"label":"Cell incubation","kind":"process","evidence":{"quote":"cell incubation","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"MEASUREMENT","panel":"method","slot":2,"label":"Fluorescence measurement","kind":"method","evidence":{"quote":"fluorescence measurement","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"B_IN_VITRO","panel":"conclusion","slot":0,"label":"Carrier B · in vitro","kind":"material","evidence":{"quote":"highest normalized value occurs for Carrier B in vitro","locator":"source.md line 12","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"QUALIFIER","panel":"conclusion","slot":1,"label":"No in vivo claim supported","kind":"conclusion","evidence":{"quote":"No statement about in vivo efficacy is supported by this synthetic material.","locator":"source.md line 13","source":"synthetic graphical-abstract interface fixture v1.0"}}
+  ],
+  "relations": [
+    {"id":"Q_EFFECT","from":"CARRIER","to":"READOUT","type":"modifies","direction":"unknown","label":"?","evidence":{"quote":"does carrier exposure change normalized cell association","locator":"source.md line 6","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"M_PREP_INCUBATE","from":"PREPARATION","to":"INCUBATION","type":"precedes","direction":"A_to_B","evidence":{"quote":"Carrier preparation is followed by cell incubation","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}},
+    {"id":"M_INCUBATE_MEASURE","from":"INCUBATION","to":"MEASUREMENT","type":"precedes","direction":"A_to_B","evidence":{"quote":"cell incubation and fluorescence measurement","locator":"source.md line 7","source":"synthetic graphical-abstract interface fixture v1.0"}}
+  ],
+  "chart": {
+    "id":"NORMALIZED_ASSOCIATION",
+    "panel":"results",
+    "unit":"normalized cell association (a.u.)",
+    "domain":[0,2.4],
+    "value_format":"{:.1f}",
+    "series":[
+      {"id":"CONTROL","label":"Control","value":1.0,"color":"#64748B","evidence":{"quote":"Control has normalized cell association 1.0 a.u.","locator":"source.md line 9","source":"synthetic graphical-abstract interface fixture v1.0"}},
+      {"id":"CARRIER_A","label":"Carrier A","value":1.4,"color":"#0F766E","evidence":{"quote":"Carrier A has normalized cell association 1.4 a.u.","locator":"source.md line 10","source":"synthetic graphical-abstract interface fixture v1.0"}},
+      {"id":"CARRIER_B","label":"Carrier B","value":2.0,"color":"#B45309","evidence":{"quote":"Carrier B has normalized cell association 2.0 a.u.","locator":"source.md line 11","source":"synthetic graphical-abstract interface fixture v1.0"}}
+    ]
+  }
+}

@@ -1,0 +1,567 @@
+{
+  "status": "pass",
+  "counts": {
+    "panels": 4,
+    "entities": 7,
+    "relations": 3,
+    "series": 3
+  },
+  "fail_count": 0,
+  "warn_count": 2,
+  "checks": [
+    {
+      "check": "generator",
+      "target": "svg",
+      "status": "pass",
+      "detail": "expected editable-graphical-abstract 1.0; read 'editable-graphical-abstract 1.0'"
+    },
+    {
+      "check": "title",
+      "target": "Synthetic responsive-carrier comparison (interface example)",
+      "status": "pass",
+      "detail": "root chart title='Synthetic responsive-carrier comparison (interface example)'"
+    },
+    {
+      "check": "four_panels",
+      "target": "problem/method/results/conclusion",
+      "status": "pass",
+      "detail": "read ['problem', 'method', 'results', 'conclusion']"
+    },
+    {
+      "check": "panel_statement",
+      "target": "problem",
+      "status": "pass",
+      "detail": "source statement lines=['Does carrier exposure change normalized cell association? The direction is a question, not a', 'presupposed result.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "problem",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "problem",
+      "status": "pass",
+      "detail": "read (32.0, 86.0, 560.0, 282.0), expected (32.0, 86.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "method",
+      "status": "pass",
+      "detail": "source statement lines=['Carrier preparation precedes cell incubation and fluorescence measurement. No assay sensitivity or', 'statistical claim is supplied.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "method",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "method",
+      "status": "pass",
+      "detail": "read (608.0, 86.0, 560.0, 282.0), expected (608.0, 86.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "results",
+      "status": "pass",
+      "detail": "source statement lines=['Three reported synthetic values are encoded as lengths with a zero baseline; the units are arbitrary', 'units, not a fitted statistic.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "results",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "results",
+      "status": "pass",
+      "detail": "read (32.0, 390.0, 560.0, 282.0), expected (32.0, 390.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "source statement lines=['Carrier B has the highest synthetic normalized value in vitro; no in vivo efficacy conclusion is', 'supported.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "read (608.0, 390.0, 560.0, 282.0), expected (608.0, 390.0, 560.0, 282.0)"
+    },
+    {
+      "check": "entity_count",
+      "target": "entities",
+      "status": "pass",
+      "detail": "model=7 svg=7"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "CARRIER",
+      "status": "pass",
+      "detail": "data-label='Carrier exposure'; text=['Carrier exposure']"
+    },
+    {
+      "check": "entity_location",
+      "target": "CARRIER",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "CARRIER",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "CARRIER/kind",
+      "status": "pass",
+      "detail": "read 'material'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "data-label='Normalized cell association'; text=['Normalized cell association']"
+    },
+    {
+      "check": "entity_location",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "READOUT/kind",
+      "status": "pass",
+      "detail": "read 'result'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "PREPARATION",
+      "status": "pass",
+      "detail": "data-label='Carrier preparation'; text=['Carrier preparation']"
+    },
+    {
+      "check": "entity_location",
+      "target": "PREPARATION",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "PREPARATION",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "PREPARATION/kind",
+      "status": "pass",
+      "detail": "read 'method'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "data-label='Cell incubation'; text=['Cell incubation']"
+    },
+    {
+      "check": "entity_location",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "INCUBATION/kind",
+      "status": "pass",
+      "detail": "read 'process'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "MEASUREMENT",
+      "status": "pass",
+      "detail": "data-label='Fluorescence measurement'; text=['Fluorescence measurement']"
+    },
+    {
+      "check": "entity_location",
+      "target": "MEASUREMENT",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "MEASUREMENT",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "MEASUREMENT/kind",
+      "status": "pass",
+      "detail": "read 'method'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "B_IN_VITRO",
+      "status": "pass",
+      "detail": "data-label='Carrier B · in vitro'; text=['Carrier B · in vitro']"
+    },
+    {
+      "check": "entity_location",
+      "target": "B_IN_VITRO",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "B_IN_VITRO",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "B_IN_VITRO/kind",
+      "status": "pass",
+      "detail": "read 'material'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "QUALIFIER",
+      "status": "pass",
+      "detail": "data-label='No in vivo claim supported'; text=['No in vivo claim supported']"
+    },
+    {
+      "check": "entity_location",
+      "target": "QUALIFIER",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "QUALIFIER",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "QUALIFIER/kind",
+      "status": "pass",
+      "detail": "read 'conclusion'"
+    },
+    {
+      "check": "relation_count",
+      "target": "relations",
+      "status": "pass",
+      "detail": "model=3 svg=3"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "end=None, start=None; expected None, None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "stroke-dasharray=7 5"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "no directed arrow is claimed, as specified by symbol library"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "legend item for modifies must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "end=url(#mk-arrow), start=None; expected url(#mk-arrow), None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "stroke-dasharray=None"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "M_PREP_INCUBATE",
+      "status": "warn",
+      "detail": "read-back arrowhead is on semantic target's side"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "legend item for precedes must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "M_PREP_INCUBATE",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "end=url(#mk-arrow), start=None; expected url(#mk-arrow), None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "stroke-dasharray=None"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "warn",
+      "detail": "read-back arrowhead is on semantic target's side"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "legend item for precedes must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "M_INCUBATE_MEASURE",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "chart_scale_definition",
+      "target": "NORMALIZED_ASSOCIATION",
+      "status": "pass",
+      "detail": "unit, domain, linear transform and zero-length origin are preserved"
+    },
+    {
+      "check": "chart_unit",
+      "target": "NORMALIZED_ASSOCIATION",
+      "status": "pass",
+      "detail": "axis unit='normalized cell association (a.u.)'"
+    },
+    {
+      "check": "data_value",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "SVG value=1.0, source model=1.0"
+    },
+    {
+      "check": "data_label",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "display='1.0'"
+    },
+    {
+      "check": "data_length",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "local bar x=196.000, width=121.670; expected 164.000, 121.667; zero=164.000"
+    },
+    {
+      "check": "data_zero_baseline",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "zero baseline belongs to declared numeric domain"
+    },
+    {
+      "check": "data_evidence",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "series point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "bar, legend swatch and legend data attribute use identical source-series colour"
+    },
+    {
+      "check": "legend_label",
+      "target": "CONTROL",
+      "status": "pass",
+      "detail": "Control"
+    },
+    {
+      "check": "data_value",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "SVG value=1.4, source model=1.4"
+    },
+    {
+      "check": "data_label",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "display='1.4'"
+    },
+    {
+      "check": "data_length",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "local bar x=196.000, width=170.330; expected 164.000, 170.333; zero=164.000"
+    },
+    {
+      "check": "data_zero_baseline",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "zero baseline belongs to declared numeric domain"
+    },
+    {
+      "check": "data_evidence",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "series point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "bar, legend swatch and legend data attribute use identical source-series colour"
+    },
+    {
+      "check": "legend_label",
+      "target": "CARRIER_A",
+      "status": "pass",
+      "detail": "Carrier A"
+    },
+    {
+      "check": "data_value",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "SVG value=2.0, source model=2.0"
+    },
+    {
+      "check": "data_label",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "display='2.0'"
+    },
+    {
+      "check": "data_length",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "local bar x=196.000, width=243.330; expected 164.000, 243.333; zero=164.000"
+    },
+    {
+      "check": "data_zero_baseline",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "zero baseline belongs to declared numeric domain"
+    },
+    {
+      "check": "data_evidence",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "series point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "bar, legend swatch and legend data attribute use identical source-series colour"
+    },
+    {
+      "check": "legend_label",
+      "target": "CARRIER_B",
+      "status": "pass",
+      "detail": "Carrier B"
+    }
+  ],
+  "scientific_judgement": "SVG-to-model consistency is not independent proof that the extracted interpretation matches the original source; source rereading remains required.",
+  "verified_at": "2026-12-09T13:21:16+08:00"
+}
