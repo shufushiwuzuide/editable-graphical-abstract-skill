@@ -12,8 +12,9 @@ from pathlib import Path
 
 from abstract_lib import (
     ROLES, ROLE_INFO, PANEL_BOXES, TRACK_X_OFFSET, TRACK_W, GENERATOR,
+    RAMP_X_OFFSET, RAMP_W, RAMP_STRIP_H,
     chart_geometry, chart_row_y, entity_box, load_abstract, load_symbols,
-    report, value_text, wrap_entity, wrap_statement,
+    ramp_colour, ramp_cx, report, value_text, wrap_entity, wrap_statement,
 )
 from abstract_geometry import Box
 
@@ -32,6 +33,7 @@ def txt(el, size):
 def index_svg(path):
     root = ET.parse(path).getroot()
     nodes, edges, panels, series, legends = {}, {}, {}, {}, {}
+    ramp = {"strip": None, "markers": {}, "ticks": [], "gradients": {}}
     for el in root.iter():
         if not isinstance(el.tag, str):
             continue
@@ -96,8 +98,33 @@ def index_svg(path):
                 "label": el.get("data-legend-label"), "color": el.get("data-legend-color"),
                 "fill": rect.get("fill") if rect is not None else None,
             }
+        if el.get("data-role") == "ramp-strip":
+            ramp["strip"] = {k: el.get(k) for k in ("data-from", "data-to", "x", "y", "width", "height", "fill")}
+        if local == "linearGradient" and el.get("id"):
+            ramp["gradients"][el.get("id")] = [
+                {"offset": stop.get("offset"), "color": stop.get("stop-color")}
+                for stop in children if tag(stop) == "stop"]
+        if local == "text" and el.get("data-role") == "ramp-tick":
+            ramp["ticks"].append({"fraction": el.get("data-fraction"), "value": el.get("data-value"),
+                                  "text": el.text or "", "x": el.get("x"), "y": el.get("y")})
+        if el.get("data-ramp-point"):
+            circle = next((c for c in children if tag(c) == "circle" and c.get("data-role") == "ramp-marker"), None)
+            texts = {c.get("data-role"): (c.text or "") for c in children
+                     if tag(c) == "text" and c.get("data-role") in ("ramp-label", "ramp-value")}
+            ramp["markers"][el.get("data-ramp-point")] = {
+                "circle": circle,
+                "series_id": circle.get("data-series-id") if circle is not None else None,
+                "value": circle.get("data-value") if circle is not None else None,
+                "cx_attr": circle.get("data-cx") if circle is not None else None,
+                "cx": circle.get("cx") if circle is not None else None,
+                "fill": circle.get("fill") if circle is not None else None,
+                "color": circle.get("data-color") if circle is not None else None,
+                "label": texts.get("ramp-label", ""),
+                "rendered_value": texts.get("ramp-value", ""),
+                "quote": el.get("data-evidence-quote"),
+            }
     title = next((el for el in root.iter() if tag(el) == "text" and el.get("data-chart-title") == "true"), None)
-    return root, nodes, edges, panels, series, legends, title.text if title is not None else ""
+    return root, nodes, edges, panels, series, legends, title.text if title is not None else "", ramp
 
 
 def verify(model, path, symbols):
@@ -109,13 +136,23 @@ def verify(model, path, symbols):
                        "detail": detail})
 
     try:
-        root, nodes, edges, panels, series, legends, title = index_svg(path)
+        root, nodes, edges, panels, series, legends, title, ramp = index_svg(path)
     except (OSError, ET.ParseError, TypeError, ValueError) as exc:
         return {"status": "fail", "checks": [{"check": "readable_svg", "target": str(path),
                 "status": "fail", "detail": f"cannot parse SVG: {exc}"}], "fail_count": 1, "warn_count": 0}
     row("generator", "svg", root.get("data-generator") == GENERATOR,
         f"expected {GENERATOR}; read {root.get('data-generator')!r}")
     row("title", model["title"], title == model["title"], f"root chart title={title!r}")
+    declared = (model.get("visual_thesis") or "").strip()
+    meta = next((el for el in root.iter() if tag(el) == "metadata"
+                 and el.get("data-role") == "visual-thesis"), None)
+    rendered = (meta.text or "").strip() if meta is not None else None
+    if declared:
+        row("visual_thesis", "root metadata", rendered == declared,
+            f"model={declared[:60]!r} rendered={rendered!r}")
+    else:
+        row("visual_thesis", "root metadata", True,
+            "not declared in the model; figure choice stays unstated")
     row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
     for panel in sorted(model["panels"], key=lambda p: ROLES.index(p["role"])):
         role = panel["role"]
@@ -204,55 +241,73 @@ def verify(model, path, symbols):
 
     chart = model.get("chart")
     if chart:
+        encoding = chart.get("encoding", "bar")
         chart_el = root.find(f".//*[@id='chart-{chart['id']}']")
-        spec_ok = (chart_el is not None
-                   and chart_el.get("data-unit") == chart["unit"]
-                   and is_number_like(chart_el.get("data-domain-min"), chart["domain"][0])
-                   and is_number_like(chart_el.get("data-domain-max"), chart["domain"][1])
-                   and chart_el.get("data-transform") == "linear"
-                   and chart_el.get("data-length-origin") == "zero")
-        row("chart_scale_definition", chart["id"], spec_ok, "unit, domain, linear transform and zero-length origin are preserved")
+        if encoding == "color_ramp":
+            ramp_spec = chart.get("ramp") or {}
+            spec_ok = (chart_el is not None
+                       and chart_el.get("data-unit") == chart["unit"]
+                       and is_number_like(chart_el.get("data-domain-min"), chart["domain"][0])
+                       and is_number_like(chart_el.get("data-domain-max"), chart["domain"][1])
+                       and chart_el.get("data-transform") == "linear"
+                       and chart_el.get("data-encoding") == "color_ramp"
+                       and norm_hex(chart_el.get("data-ramp-from")) == norm_hex(ramp_spec.get("from"))
+                       and norm_hex(chart_el.get("data-ramp-to")) == norm_hex(ramp_spec.get("to")))
+            row("chart_scale_definition", chart["id"], spec_ok,
+                "unit, domain, linear transform and ramp from/to are preserved")
+        else:
+            spec_ok = (chart_el is not None
+                       and chart_el.get("data-unit") == chart["unit"]
+                       and is_number_like(chart_el.get("data-domain-min"), chart["domain"][0])
+                       and is_number_like(chart_el.get("data-domain-max"), chart["domain"][1])
+                       and chart_el.get("data-transform") == "linear"
+                       and chart_el.get("data-length-origin") == "zero")
+            row("chart_scale_definition", chart["id"], spec_ok, "unit, domain, linear transform and zero-length origin are preserved")
         axis_unit = next((el.text or "" for el in root.iter()
                           if tag(el) == "text" and el.get("data-role") == "axis-unit"), "")
         row("chart_unit", chart["id"], axis_unit == chart["unit"], f"axis unit={axis_unit!r}")
         expected_panel_x = PANEL_BOXES["results"][0]
-        for s in chart["series"]:
-            sid = s["id"]
-            if sid not in series:
-                row("data_series", sid, False, "series bar is missing")
-                continue
-            got = series[sid]
-            bx, bw, zero_x, _ = chart_geometry(s, chart["domain"])
-            expected_x = expected_panel_x + bx
-            row("data_value", sid, is_number_like(got["value"], s["value"]), f"SVG value={got['value']}, source model={s['value']}")
-            row("data_label", sid,
-                got["rendered_value"] == value_text(s["value"], chart["value_format"]),
-                f"display={got['rendered_value']!r}")
-            row("data_length", sid,
-                abs(got["bar_x"] - expected_x) < 0.011 and abs(got["bar_width"] - bw) < 0.011
-                and abs(got["rect_width"] - bw) < 0.011
-                and abs(got["zero_x"] - zero_x) < 0.011,
-                f"local bar x={got['bar_x']:.3f}, width={got['bar_width']:.3f}; expected {bx:.3f}, {bw:.3f}; zero={zero_x:.3f}")
-            row("data_zero_baseline", sid,
-                abs((expected_panel_x + zero_x) - (expected_panel_x + TRACK_X_OFFSET + TRACK_W * (0 - chart["domain"][0]) / (chart["domain"][1] - chart["domain"][0]))) < 0.002,
-                "zero baseline belongs to declared numeric domain")
-            row("data_evidence", sid, got["quote"] == s.get("evidence", {}).get("quote"), "series point quote matches source model")
-            if sid in legends:
-                legend = legends[sid]
-                row("data_legend", sid,
-                    got["color"] == s["color"] and legend["color"] == s["color"] and legend["fill"] == s["color"],
-                    "bar, legend swatch and legend data attribute use identical source-series colour")
-            else:
-                row("data_legend", sid, False, "series legend missing")
-            expected_legend_label = s["label"]
-            if sid in legends:
-                row("legend_label", sid, legends[sid]["label"] == expected_legend_label, legends[sid]["label"])
+        if encoding == "color_ramp":
+            verify_colour_ramp(row, chart, ramp, legends, expected_panel_x)
+        else:
+            for s in chart["series"]:
+                sid = s["id"]
+                if sid not in series:
+                    row("data_series", sid, False, "series bar is missing")
+                    continue
+                got = series[sid]
+                bx, bw, zero_x, _ = chart_geometry(s, chart["domain"])
+                expected_x = expected_panel_x + bx
+                row("data_value", sid, is_number_like(got["value"], s["value"]), f"SVG value={got['value']}, source model={s['value']}")
+                row("data_label", sid,
+                    got["rendered_value"] == value_text(s["value"], chart["value_format"]),
+                    f"display={got['rendered_value']!r}")
+                row("data_length", sid,
+                    abs(got["bar_x"] - expected_x) < 0.011 and abs(got["bar_width"] - bw) < 0.011
+                    and abs(got["rect_width"] - bw) < 0.011
+                    and abs(got["zero_x"] - zero_x) < 0.011,
+                    f"local bar x={got['bar_x']:.3f}, width={got['bar_width']:.3f}; expected {bx:.3f}, {bw:.3f}; zero={zero_x:.3f}")
+                row("data_zero_baseline", sid,
+                    abs((expected_panel_x + zero_x) - (expected_panel_x + TRACK_X_OFFSET + TRACK_W * (0 - chart["domain"][0]) / (chart["domain"][1] - chart["domain"][0]))) < 0.002,
+                    "zero baseline belongs to declared numeric domain")
+                row("data_evidence", sid, got["quote"] == s.get("evidence", {}).get("quote"), "series point quote matches source model")
+                if sid in legends:
+                    legend = legends[sid]
+                    row("data_legend", sid,
+                        got["color"] == s["color"] and legend["color"] == s["color"] and legend["fill"] == s["color"],
+                        "bar, legend swatch and legend data attribute use identical source-series colour")
+                else:
+                    row("data_legend", sid, False, "series legend missing")
+                expected_legend_label = s["label"]
+                if sid in legends:
+                    row("legend_label", sid, legends[sid]["label"] == expected_legend_label, legends[sid]["label"])
     else:
         row("numeric_omission", "chart", not series, "without a source-backed chart there are no fabricated data bars")
     fails = sum(c["status"] == "fail" for c in checks)
     warns = sum(c["status"] == "warn" for c in checks)
     return {"status": "pass" if fails == 0 else "fail",
-            "counts": {"panels": len(panels), "entities": len(nodes), "relations": len(edges), "series": len(series)},
+            "counts": {"panels": len(panels), "entities": len(nodes), "relations": len(edges),
+                       "series": len(series) + len(ramp["markers"])},
             "fail_count": fails, "warn_count": warns, "checks": checks,
             "scientific_judgement": "SVG-to-model consistency is not independent proof that the extracted interpretation matches the original source; source rereading remains required.",
             "verified_at": datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")}
@@ -263,6 +318,96 @@ def is_number_like(actual, expected):
         return math.isclose(float(actual), float(expected), rel_tol=0, abs_tol=1e-12)
     except (TypeError, ValueError):
         return False
+
+
+def norm_hex(value):
+    return str(value or "").strip().lower()
+
+
+def verify_colour_ramp(row, chart, ramp, legends, panel_x):
+    """Read back a continuous colour ramp; bar-only checks do not apply to this encoding."""
+    frm, to = chart["ramp"]["from"], chart["ramp"]["to"]
+    domain, fmt, unit = chart["domain"], chart["value_format"], chart["unit"]
+    strip = ramp["strip"]
+    strip_ok = (strip is not None
+                and norm_hex(strip["data-from"]) == norm_hex(frm)
+                and norm_hex(strip["data-to"]) == norm_hex(to))
+    read = None if strip is None else (strip["data-from"], strip["data-to"])
+    row("ramp_strip", chart["id"], strip_ok, f"strip from/to read {read!r}; model {frm!r} -> {to!r}")
+    if strip is not None:
+        try:
+            expected_x = panel_x + RAMP_X_OFFSET
+            geo_ok = (abs(float(strip["x"]) - expected_x) < 0.011
+                      and abs(float(strip["width"]) - RAMP_W) < 0.011
+                      and abs(float(strip["height"]) - RAMP_STRIP_H) < 0.011)
+            geo_detail = (f"strip x={strip['x']}, width={strip['width']}, height={strip['height']}; "
+                          f"expected x={expected_x:.3f}, width={RAMP_W:.3f}")
+        except (TypeError, ValueError):
+            geo_ok, geo_detail = False, f"strip geometry unreadable: {strip!r}"
+        row("ramp_geometry", chart["id"], geo_ok, geo_detail)
+        fill = strip.get("fill") or ""
+        match = re.fullmatch(r"url\(#(.+)\)", fill)
+        stops = (ramp["gradients"].get(match.group(1)) or []) if match else []
+        ends = {"0": norm_hex(frm), "100": norm_hex(to)}
+        grad_ok = len(stops) == 2 and all(
+            str(stop["offset"]).rstrip("%") in ends
+            and norm_hex(stop["color"]) == ends[str(stop["offset"]).rstrip("%")]
+            for stop in stops)
+        row("ramp_gradient", chart["id"], grad_ok, f"fill={fill!r}; stops={stops!r}")
+    ticks = {tick["fraction"]: tick for tick in ramp["ticks"]}
+    tick_ok = {"0", "0.5", "1"} <= set(ticks)
+    tick_detail = []
+    for fraction in ("0", "0.5", "1"):
+        expected = float(domain[0]) + float(fraction) * (float(domain[1]) - float(domain[0]))
+        tick = ticks.get(fraction)
+        text = "" if tick is None else tick["text"]
+        ok = (tick is not None and is_number_like(tick["value"], expected)
+              and value_text(expected, fmt) in text and unit in text)
+        tick_ok = tick_ok and ok
+        tick_detail.append(f"{fraction}={text!r}")
+    row("ramp_ticks", chart["id"], tick_ok, "domain endpoints/midpoint and unit: " + "; ".join(tick_detail))
+    for series in chart["series"]:
+        sid = series["id"]
+        expected_cx = ramp_cx(series["value"], domain, panel_x)
+        interpolated = ramp_colour(series["value"], chart["ramp"], domain)
+        allowed_colours = {norm_hex(interpolated)}
+        if series.get("color"):
+            allowed_colours.add(norm_hex(series["color"]))
+        expected_colour = series.get("color") or interpolated
+        got = ramp["markers"].get(sid)
+        if got is None:
+            row("ramp_marker", sid, False, "colour-ramp marker is missing")
+            continue
+        row("ramp_marker", sid, got["series_id"] == sid, f"marker series-id={got['series_id']!r}")
+        row("ramp_value", sid, is_number_like(got["value"], series["value"]),
+            f"SVG data-value={got['value']}, source model={series['value']}")
+        try:
+            cx_delta = abs(float(got["cx"]) - expected_cx)
+            attr_delta = abs(float(got["cx_attr"]) - expected_cx)
+        except (TypeError, ValueError):
+            cx_delta = attr_delta = float("inf")
+        row("ramp_position", sid, cx_delta < 0.011 and attr_delta < 0.011,
+            f"cx={got['cx']} (data-cx={got['cx_attr']}); expected {expected_cx:.3f} "
+            f"= domain_min + (value-domain_min)/(domain_max-domain_min)*width")
+        row("ramp_colour", sid,
+            norm_hex(got["fill"]) in allowed_colours
+            and norm_hex(got["color"]) == norm_hex(got["fill"]),
+            f"fill={got['fill']}, data-color={got['color']}; allowed (interpolation or declared)="
+            + ", ".join(sorted(allowed_colours)))
+        row("ramp_label", sid, got["label"] == series["label"], f"label display={got['label']!r}")
+        row("data_label", sid, got["rendered_value"] == value_text(series["value"], fmt),
+            f"display={got['rendered_value']!r}")
+        row("data_evidence", sid, got["quote"] == series.get("evidence", {}).get("quote"),
+            "ramp point quote matches source model")
+        if sid in legends:
+            legend = legends[sid]
+            row("data_legend", sid,
+                norm_hex(legend["color"]) == norm_hex(expected_colour)
+                and norm_hex(legend["fill"]) == norm_hex(expected_colour)
+                and legend["label"] == series["label"],
+                "ramp marker, legend swatch and legend data attribute use the value-derived colour")
+        else:
+            row("data_legend", sid, False, "series legend missing")
 
 
 def main():
