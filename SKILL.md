@@ -157,6 +157,36 @@ TrueType 矢量文本；找不到 CJK 字体必须报告，不得声称中文已
 打开 PNG 核验视觉层级和条件注释；PDF 优先真实矢量后端，不能仅根据 `.pdf` 后缀声称可
 检索。保留 `abstract.svg`、源数据和核验历史，PNG/PDF 是其实际导出件而非主源。
 
+## 6b. 交付物审计（导出之后必跑）
+
+```bash
+python "$SKILL/scripts/verify_deliverable.py" \
+  --svg /app/output/abstract.svg --png /app/output/abstract_300dpi.png \
+  --pdf /app/output/abstract.pdf --model /app/work/model.json \
+  --out /app/work/deliverable.json
+```
+
+审计对象是**交付物本身**，不是模型，共六项硬检查加四类风险提示：
+
+| 检查 | 判据 |
+|---|---|
+| `svg_canvas_positive` | 画布宽高为正；有 `physical_width_mm` 时按此换算 |
+| `png_aspect_matches_svg` / `png_dpi_at_least_200` | PNG 长宽比与画布一致；DPI 元数据真实写入（文件名写 300 不等于文件带 300） |
+| `pdf_header` / `pdf_single_page` / `pdf_aspect_matches_svg` | PDF 可解析、单页、页框比例与画布一致 |
+| `legend_series_complete` / `legend_unit_on_page` | 每个系列有图例项，单位出现在页面上 |
+| `scale_bar_rendered` | 模型声明 `scale_bar` 时，比例尺与标签必须真的画出来 |
+| `encoding_has_value_labels` | 每条数值图形自带数值标签，颜色不是唯一通道 |
+
+风险提示（不判 fail，但必须写进 `uncertainty`）：`grayscale_encodings_close`（两个编码
+在灰度下过近）、`cvd_close_but_labelled`（红色盲/绿色盲模拟下过近，但每条带数值标签，
+仍可读）、`scale_bar_absent_for_physical_entities`（有细胞/材料/样本/器件类实体却没声明
+比例尺）、`font_not_installed`（声明字体本机缺失）。
+
+比例尺只在源材料给出真实尺度时声明，形如
+`"scale_bar": {"label": "2 µm", "length_units": 90}`；不得按图面美观自拟尺度。CVD 模拟
+在 `verify_deliverable.py` 内按线性 RGB 近似做 red-green 二色觉变换，只用于发现同色陷阱，
+不替代人工判读。
+
 ## 7. 结构化结果与修改记录
 
 将 `model.json`、`abstract.svg`、PNG/PDF、材料索引、模型校验、`verify.json`、
