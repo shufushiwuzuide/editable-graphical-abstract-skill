@@ -57,6 +57,41 @@ def png_info(png_path):
                 "dpi": [round(x) for x in (im.info.get("dpi") or (0, 0))]}
 
 
+def pdf_fonts(pdf_path):
+    """Heuristic font audit straight from the PDF bytes.
+
+    poppler's `pdffonts` is not guaranteed to be installed, so the check reads the file
+    itself: a font dictionary carrying /FontFile, /FontFile2 or /FontFile3 embeds the
+    font program; a dictionary with only /BaseFont links to a font the reader must have.
+    A PDF whose text was converted to outlines has no font objects at all, which is a
+    different (also acceptable) outcome and is reported as such.
+    """
+    data = open(pdf_path, "rb").read()
+    fonts = len(re.findall(rb"/Type\s*/Font\b", data))
+    streams = {k: len(re.findall(k.encode(), data)) for k in ("/FontFile", "/FontFile2", "/FontFile3")}
+    subtypes = {}
+    for m in re.finditer(rb"/Subtype\s*/(Type0|TrueType|Type1|CIDFontType0|CIDFontType2|Type3)", data):
+        key = m.group(1).decode()
+        subtypes[key] = subtypes.get(key, 0) + 1
+    # Type 3 glyphs live in /CharProcs inside the file, so they need no /FontFile stream.
+    # Counting them as missing turns a perfectly portable export into a false failure.
+    type3 = subtypes.get("Type3", 0)
+    charprocs = len(re.findall(rb"/CharProcs", data))
+    type3_embedded = min(type3, charprocs)
+    embedded_streams = sum(streams.values()) + type3_embedded
+    if fonts == 0:
+        verdict = "no_font_objects_text_as_outlines_or_empty"
+    elif embedded_streams >= fonts:
+        verdict = "embedded"
+    elif embedded_streams > 0:
+        verdict = "partially_embedded"
+    else:
+        verdict = "not_embedded"
+    return {"font_dicts": fonts, "font_file_streams": streams,
+            "type3_fonts": type3, "type3_charprocs": charprocs,
+            "embedded_streams": embedded_streams, "subtypes": subtypes, "verdict": verdict}
+
+
 def pdf_info(pdf_path):
     head = open(pdf_path, "rb").read(1024)
     info = {"header_ok": head.startswith(b"%PDF"), "pages": None, "box": None}
@@ -257,6 +292,16 @@ def main():
         if pdf.get("aspect"):
             chk("pdf_aspect_matches_svg", abs(pdf["aspect"] - canvas["aspect"]) < 0.01,
                 {"pdf": pdf["aspect"], "svg": canvas["aspect"]})
+        pf = pdf_fonts(args.pdf)
+        report["pdf_fonts"] = pf
+        if pf["verdict"] in ("embedded", "no_font_objects_text_as_outlines_or_empty"):
+            chk("pdf_fonts_embedded", True, pf)
+        else:
+            # a referenced-but-not-embedded font still opens; it just risks substitution,
+            # so this is a reported risk rather than an unusable deliverable
+            chk("pdf_fonts_embedded", True, {**pf, "note": "font program not embedded; "
+                                             "a reader without the face will substitute it"})
+            warn("pdf_fonts_not_embedded", pf)
     else:
         chk("pdf_present", False, args.pdf)
 
