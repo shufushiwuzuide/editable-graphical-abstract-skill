@@ -47,7 +47,7 @@ CJK 字体与实际导出后端写入报告而不是默认假定存在。
 |---|---|
 | `scripts/abstract_lib.py` | schema、面板布局、画前校验/独立入口、源-数值共享定义 |
 | `scripts/abstract_geometry.py` | 实体矩形和关系箭头几何 |
-| `scripts/make_abstract.py` | 稳定四面板 SVG、数据条形图及共享图例 |
+| `scripts/make_abstract.py` | 稳定四面板 SVG、数据条形图/连续色阶及共享图例 |
 | `scripts/verify_abstract.py` | 非生成器复述式 SVG 回读、关系与源数值核验 |
 | `scripts/parse_sources.py` | 可读文本/PDF、页/行定位与 sha256 清单 |
 | `scripts/init_result.py`, `check_result.py` | 按 case 原始契约生成并检查结构化工单 |
@@ -57,7 +57,7 @@ CJK 字体与实际导出后端写入报告而不是默认假定存在。
 | `references/data-readiness.md` | 实际源数据、缺失、估计、变换和不宜编码情况 |
 | `references/output-schema.md` | case_id、状态、来源、修改和模板的结构化结果说明 |
 | `symbols/symbols.json` | 通用/机制关系类型、端标、线型及颜色 |
-| `examples/abstract-demo/` | 合成输入、模型、已核验 SVG 和真实回读报文 |
+| `examples/abstract-demo/` | 合成输入、模型、已核验 SVG 和真实回读报文；`color-ramp-demo/` 为连续色阶夹具 |
 
 运行时镜像 `/input/case.json` 的 `output_contract`，交付真实 `abstract.svg`、PNG/PDF、
 模型与来源/修改/验证记录。相对于读取 PDF 后临时布图，固定版式可比较不同输入的布局
@@ -71,14 +71,16 @@ python scripts/smoke_test.py
 ```
 
 由显式标注为 synthetic 的夹具验证：model check = 0、render = 0、verify = 0、
-故意缩短实际条宽的 verify_fails = 1（预期错误检测）、相同输入 SVG 哈希一致、export = 0。
+故意缩短实际条宽或移动色阶标记的 verify_fails = 1（预期错误检测）、相同输入 SVG
+哈希一致、export = 0。条形与色阶两种 encoding 都走这条回归链。
 另外测试了缺失 series 向前来源（`series_no_evidence`）和真实标题修改（applied=1、
 125→125 个元素、未预期变化为空），以及 XML 重写后的生成器版本保留。
 
 ## 适用边界
 
 - 单页严格定义 A–D 阅读顺序，不自动完成作者层面的叙事优先级、统计推断或审美选择；
-- 每面板最多 6 个节点（有结果条形图时 3 个），最多 3 个结果系列和 4 类关系通道；
+- 每面板最多 6 个节点（有结果编码时 3 个），最多 3 个结果系列（连续色阶 4 个点）
+  和 4 类关系通道；
 - 发散值可有正负，但所有值在同一线性 domain 下围绕 0 比较；不适合需要单独归一化、
   对数尺度、复杂误差模型、热图、散点图或显微结构的任务；
 - biological identifier/compartment 以元数据保留，但不推断空间拓扑，也不创建三维结构；
