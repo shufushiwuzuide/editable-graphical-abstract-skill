@@ -152,6 +152,7 @@ def render(model, symbols):
     if chart:
         render_chart(lines, model, chart, symbols)
     render_global_legend(lines, model)
+    render_scale_bar(lines, model)
     lines.append('</svg>')
     return "\n".join(lines) + "\n"
 
@@ -211,6 +212,32 @@ def render_chart(lines, model, chart, symbols):
     lines.append(f'<text x="{x + TRACK_X_OFFSET + TRACK_W}" y="{baseline + 27}" '
                  f'{font_attrs(9, "#475569", "end")} data-role="axis-unit">{escape(unit)}</text>')
     lines.append('</g>')
+
+
+def render_scale_bar(lines, model):
+    """Draw a scale bar only when the model carries a source-backed physical scale.
+
+    A graphical abstract that shows a physical object (cell, device, sample) without a
+    scale cannot be read quantitatively, but inventing a scale is worse. So the bar is
+    emitted from `model.scale_bar` only; absence is reported by the verifier instead.
+    """
+    sb = model.get("scale_bar") or {}
+    label = sb.get("label")
+    length = sb.get("length_units")
+    if not label or not isinstance(length, (int, float)) or length <= 0:
+        return False
+    x2 = float(sb.get("x", 1152))
+    y = float(sb.get("y", 700))
+    x1 = x2 - float(length)
+    lines.append('<g id="scale-bar" data-role="scale-bar" '
+                 f'data-length-units="{length}" data-scale-label="{escape(str(label))}">')
+    lines.append(f'<line x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" stroke="#111827" stroke-width="1.6"/>')
+    lines.append(f'<line x1="{x1}" y1="{y - 4}" x2="{x1}" y2="{y + 4}" stroke="#111827" stroke-width="1.6"/>')
+    lines.append(f'<line x1="{x2}" y1="{y - 4}" x2="{x2}" y2="{y + 4}" stroke="#111827" stroke-width="1.6"/>')
+    lines.append(f'<text x="{(x1 + x2) / 2}" y="{y - 8}" text-anchor="middle" '
+                 f'{font_attrs(9, "#111827")}>{escape(str(label))}</text>')
+    lines.append('</g>')
+    return True
 
 
 def render_global_legend(lines, model):
