@@ -783,7 +783,8 @@ def check_pdf(pdf_path, svg_path):
     rep["vector_text"] = bool(has_text)
     rep["raster_only"] = bool(has_image and not has_text)
     if has_text:
-        ok.append("selectable text present (fonts embedded, vector text)")
+        ok.append("selectable text present (vector text operators); "
+              "font embedding is verified from the PDF font streams by verify_deliverable.py")
     elif has_image:
         fails.append("PDF embeds only a raster image; text is NOT selectable")
     else:
