@@ -1,0 +1,663 @@
+{
+  "status": "pass",
+  "counts": {
+    "panels": 4,
+    "entities": 7,
+    "relations": 3,
+    "series": 4
+  },
+  "fail_count": 0,
+  "warn_count": 2,
+  "checks": [
+    {
+      "check": "generator",
+      "target": "svg",
+      "status": "pass",
+      "detail": "expected editable-graphical-abstract 1.0; read 'editable-graphical-abstract 1.0'"
+    },
+    {
+      "check": "title",
+      "target": "Synthetic continuous-expression colour ramp (interface example)",
+      "status": "pass",
+      "detail": "root chart title='Synthetic continuous-expression colour ramp (interface example)'"
+    },
+    {
+      "check": "visual_thesis",
+      "target": "root metadata",
+      "status": "pass",
+      "detail": "not declared in the model; figure choice stays unstated"
+    },
+    {
+      "check": "four_panels",
+      "target": "problem/method/results/conclusion",
+      "status": "pass",
+      "detail": "read ['problem', 'method', 'results', 'conclusion']"
+    },
+    {
+      "check": "panel_statement",
+      "target": "problem",
+      "status": "pass",
+      "detail": "source statement lines=['Does inducer dose change relative reporter expression? The direction is an open question.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "problem",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "problem",
+      "status": "pass",
+      "detail": "read (32.0, 86.0, 560.0, 282.0), expected (32.0, 86.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "method",
+      "status": "pass",
+      "detail": "source statement lines=['A synthetic dose series is incubated with a reporter line and read as relative fluorescence.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "method",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "method",
+      "status": "pass",
+      "detail": "read (608.0, 86.0, 560.0, 282.0), expected (608.0, 86.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "results",
+      "status": "pass",
+      "detail": "source statement lines=['Four synthetic expression values share one colour ramp; position and colour encode the same number.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "results",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "results",
+      "status": "pass",
+      "detail": "read (32.0, 390.0, 560.0, 282.0), expected (32.0, 390.0, 560.0, 282.0)"
+    },
+    {
+      "check": "panel_statement",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "source statement lines=['Expression is highest at the high dose in this synthetic series; no real dose-response claim follows.']"
+    },
+    {
+      "check": "panel_evidence",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "panel quote and locator match model"
+    },
+    {
+      "check": "panel_layout",
+      "target": "conclusion",
+      "status": "pass",
+      "detail": "read (608.0, 390.0, 560.0, 282.0), expected (608.0, 390.0, 560.0, 282.0)"
+    },
+    {
+      "check": "entity_count",
+      "target": "entities",
+      "status": "pass",
+      "detail": "model=7 svg=7"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "INDUCER",
+      "status": "pass",
+      "detail": "data-label='Inducer concentration'; text=['Inducer concentration']"
+    },
+    {
+      "check": "entity_location",
+      "target": "INDUCER",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "INDUCER",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "INDUCER/kind",
+      "status": "pass",
+      "detail": "read 'molecule'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "REPORTER",
+      "status": "pass",
+      "detail": "data-label='Reporter expression'; text=['Reporter expression']"
+    },
+    {
+      "check": "entity_location",
+      "target": "REPORTER",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "REPORTER",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "REPORTER/kind",
+      "status": "pass",
+      "detail": "read 'result'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "DOSE_SERIES",
+      "status": "pass",
+      "detail": "data-label='Dose series'; text=['Dose series']"
+    },
+    {
+      "check": "entity_location",
+      "target": "DOSE_SERIES",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "DOSE_SERIES",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "DOSE_SERIES/kind",
+      "status": "pass",
+      "detail": "read 'method'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "data-label='Reporter incubation'; text=['Reporter incubation']"
+    },
+    {
+      "check": "entity_location",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "INCUBATION",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "INCUBATION/kind",
+      "status": "pass",
+      "detail": "read 'process'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "data-label='Fluorescence readout'; text=['Fluorescence readout']"
+    },
+    {
+      "check": "entity_location",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "READOUT",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "READOUT/kind",
+      "status": "pass",
+      "detail": "read 'method'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "HIGH",
+      "status": "pass",
+      "detail": "data-label='Highest synthetic expression'; text=['Highest synthetic expression']"
+    },
+    {
+      "check": "entity_location",
+      "target": "HIGH",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "HIGH",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "HIGH/kind",
+      "status": "pass",
+      "detail": "read 'result'"
+    },
+    {
+      "check": "entity_coverage",
+      "target": "LIMIT",
+      "status": "pass",
+      "detail": "data-label='No real dose-response claim'; text=['No real dose-response claim']"
+    },
+    {
+      "check": "entity_location",
+      "target": "LIMIT",
+      "status": "pass",
+      "detail": "panel slot and computed rectangle match"
+    },
+    {
+      "check": "entity_evidence",
+      "target": "LIMIT",
+      "status": "pass",
+      "detail": "element source quote retained"
+    },
+    {
+      "check": "scientific_identity",
+      "target": "LIMIT/kind",
+      "status": "pass",
+      "detail": "read 'conclusion'"
+    },
+    {
+      "check": "relation_count",
+      "target": "relations",
+      "status": "pass",
+      "detail": "model=3 svg=3"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "end=None, start=None; expected None, None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "stroke-dasharray=7 5"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "no directed arrow is claimed, as specified by symbol library"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "legend item for modifies must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "Q_EFFECT",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "end=url(#mk-arrow), start=None; expected url(#mk-arrow), None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "stroke-dasharray=None"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "M_DOSE_INCUBATE",
+      "status": "warn",
+      "detail": "read-back arrowhead is on semantic target's side"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "legend item for precedes must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "M_DOSE_INCUBATE",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "relation_coverage",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "source/target/type/direction fields match"
+    },
+    {
+      "check": "relation_evidence",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "edge quote retained"
+    },
+    {
+      "check": "marker_semantics",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "end=url(#mk-arrow), start=None; expected url(#mk-arrow), None"
+    },
+    {
+      "check": "stream_semantics",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "stroke=#1F2933"
+    },
+    {
+      "check": "line_semantics",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "stroke-dasharray=None"
+    },
+    {
+      "check": "arrow_geometry",
+      "target": "M_INCUBATE_READ",
+      "status": "warn",
+      "detail": "read-back arrowhead is on semantic target's side"
+    },
+    {
+      "check": "legend_relation_type",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "legend item for precedes must exist"
+    },
+    {
+      "check": "legend_style",
+      "target": "M_INCUBATE_READ",
+      "status": "pass",
+      "detail": "legend stroke, dash and marker match the shared relation type"
+    },
+    {
+      "check": "chart_scale_definition",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "unit, domain, linear transform and ramp from/to are preserved"
+    },
+    {
+      "check": "chart_unit",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "axis unit='a.u.'"
+    },
+    {
+      "check": "ramp_strip",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "strip from/to read ('#FDE68A', '#B91C1C'); model '#FDE68A' -> '#B91C1C'"
+    },
+    {
+      "check": "ramp_geometry",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "strip x=128, width=400, height=12; expected x=128.000, width=400.000"
+    },
+    {
+      "check": "ramp_gradient",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "fill='url(#ramp-grad-EXPRESSION_RAMP)'; stops=[{'offset': '0%', 'color': '#FDE68A'}, {'offset': '100%', 'color': '#B91C1C'}]"
+    },
+    {
+      "check": "ramp_ticks",
+      "target": "EXPRESSION_RAMP",
+      "status": "pass",
+      "detail": "domain endpoints/midpoint and unit: 0='0.5 a.u.'; 0.5='6.2 a.u.'; 1='12.0 a.u.'"
+    },
+    {
+      "check": "ramp_marker",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "marker series-id='MOCK'"
+    },
+    {
+      "check": "ramp_value",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "SVG data-value=0.8, source model=0.8"
+    },
+    {
+      "check": "ramp_position",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "cx=138.43 (data-cx=138.43); expected 138.435 = domain_min + (value-domain_min)/(domain_max-domain_min)*width"
+    },
+    {
+      "check": "ramp_colour",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "fill=#FBE187, data-color=#FBE187; allowed (interpolation or declared)=#fbe187"
+    },
+    {
+      "check": "ramp_label",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "label display='Mock'"
+    },
+    {
+      "check": "data_label",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "display='0.8'"
+    },
+    {
+      "check": "data_evidence",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "ramp point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "MOCK",
+      "status": "pass",
+      "detail": "ramp marker, legend swatch and legend data attribute use the value-derived colour"
+    },
+    {
+      "check": "ramp_marker",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "marker series-id='LOW_DOSE'"
+    },
+    {
+      "check": "ramp_value",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "SVG data-value=2.4, source model=2.4"
+    },
+    {
+      "check": "ramp_position",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "cx=194.09 (data-cx=194.09); expected 194.087 = domain_min + (value-domain_min)/(domain_max-domain_min)*width"
+    },
+    {
+      "check": "ramp_colour",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "fill=#F2C578, data-color=#F2C578; allowed (interpolation or declared)=#f2c578"
+    },
+    {
+      "check": "ramp_label",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "label display='Low dose'"
+    },
+    {
+      "check": "data_label",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "display='2.4'"
+    },
+    {
+      "check": "data_evidence",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "ramp point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "LOW_DOSE",
+      "status": "pass",
+      "detail": "ramp marker, legend swatch and legend data attribute use the value-derived colour"
+    },
+    {
+      "check": "ramp_marker",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "marker series-id='MID_DOSE'"
+    },
+    {
+      "check": "ramp_value",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "SVG data-value=6.1, source model=6.1"
+    },
+    {
+      "check": "ramp_position",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "cx=322.78 (data-cx=322.78); expected 322.783 = domain_min + (value-domain_min)/(domain_max-domain_min)*width"
+    },
+    {
+      "check": "ramp_colour",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "fill=#DC8454, data-color=#DC8454; allowed (interpolation or declared)=#dc8454"
+    },
+    {
+      "check": "ramp_label",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "label display='Mid dose'"
+    },
+    {
+      "check": "data_label",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "display='6.1'"
+    },
+    {
+      "check": "data_evidence",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "ramp point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "MID_DOSE",
+      "status": "pass",
+      "detail": "ramp marker, legend swatch and legend data attribute use the value-derived colour"
+    },
+    {
+      "check": "ramp_marker",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "marker series-id='HIGH_DOSE'"
+    },
+    {
+      "check": "ramp_value",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "SVG data-value=11.4, source model=11.4"
+    },
+    {
+      "check": "ramp_position",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "cx=507.13 (data-cx=507.13); expected 507.130 = domain_min + (value-domain_min)/(domain_max-domain_min)*width"
+    },
+    {
+      "check": "ramp_colour",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "fill=#BD2722, data-color=#BD2722; allowed (interpolation or declared)=#bd2722"
+    },
+    {
+      "check": "ramp_label",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "label display='High dose'"
+    },
+    {
+      "check": "data_label",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "display='11.4'"
+    },
+    {
+      "check": "data_evidence",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "ramp point quote matches source model"
+    },
+    {
+      "check": "data_legend",
+      "target": "HIGH_DOSE",
+      "status": "pass",
+      "detail": "ramp marker, legend swatch and legend data attribute use the value-derived colour"
+    }
+  ],
+  "scientific_judgement": "SVG-to-model consistency is not independent proof that the extracted interpretation matches the original source; source rereading remains required.",
+  "verified_at": "2026-12-11T22:22:53+08:00"
+}
