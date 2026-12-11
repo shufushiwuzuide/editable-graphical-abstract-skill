@@ -33,6 +33,13 @@ PANEL_COLORS = {
 TRACK_X_OFFSET, TRACK_W = 164.0, 292.0
 CHART_Y_OFFSET = 174.0
 BAR_ROW_H = 24.0
+# Continuous colour-ramp encoding (encoding="color_ramp"). Offsets are relative to
+# the results panel origin, like the bar track above, so both encodings share a frame.
+RAMP_X_OFFSET, RAMP_W = 96.0, 400.0
+RAMP_Y_OFFSET = 176.0
+RAMP_STRIP_H = 12.0
+RAMP_MARKER_R = 7.5
+CHART_ENCODINGS = ("bar", "color_ramp")
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FORMAT_RE = re.compile(r"^\{:\.(?:[0-9]|[1-5][0-9]|60)[fg]\}$")
 ENTITY_KINDS = {
@@ -60,6 +67,7 @@ def load_abstract(path):
     model.setdefault("relations", [])
     model.setdefault("chart", None)
     model.setdefault("uncertainties", [])
+    model.setdefault("visual_thesis", "")
     for panel in model["panels"]:
         if isinstance(panel, dict):
             panel.setdefault("id", panel.get("role", ""))
@@ -122,6 +130,41 @@ def chart_row_y(index):
     return CHART_Y_OFFSET + index * BAR_ROW_H
 
 
+def hex_to_rgb(color):
+    text = str(color).lstrip("#")
+    return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb_to_hex(rgb):
+    return "#" + "".join(f"{max(0, min(255, int(round(c)))):02X}" for c in rgb)
+
+
+def ramp_ratio(value, domain):
+    """Linear position of a value inside the declared domain (0 at min, 1 at max)."""
+    return (float(value) - float(domain[0])) / (float(domain[1]) - float(domain[0]))
+
+
+def ramp_colour(value, ramp, domain):
+    """sRGB channel interpolation from ramp.from at domain min to ramp.to at domain max.
+
+    Kept in sRGB (not a perceptual space) so the renderer and the read-back verifier
+    recompute exactly the same deterministic hex value from the same model numbers.
+    """
+    ratio = ramp_ratio(value, domain)
+    start, end = hex_to_rgb(ramp["from"]), hex_to_rgb(ramp["to"])
+    return rgb_to_hex(tuple(start[i] + (end[i] - start[i]) * ratio for i in range(3)))
+
+
+def ramp_cx(value, domain, panel_x):
+    """Absolute canvas x of a ramp marker; shared by renderer and verifier."""
+    return panel_x + RAMP_X_OFFSET + ramp_ratio(value, domain) * RAMP_W
+
+
+def colour_distance(a, b):
+    """Largest per-channel difference (0-255) between two #RRGGBB colours."""
+    return max(abs(x - y) for x, y in zip(hex_to_rgb(a), hex_to_rgb(b)))
+
+
 def value_text(value, value_format="{:.6g}"):
     return value_format.format(float(value))
 
@@ -162,6 +205,18 @@ def check_abstract(model, symbols=None):
     role_seen, ids, slot_seen = {}, set(), set()
     if not str(model.get("title") or "").strip():
         findings.append({"severity": "error", "code": "title_missing", "detail": "title is required"})
+    thesis = model.get("visual_thesis")
+    if thesis in (None, ""):
+        findings.append({"severity": "warn", "code": "visual_thesis_missing",
+                         "detail": "state in one sentence why this arrangement of the material "
+                                   "supports the conclusion; the reading task grades figure choice"})
+    elif not isinstance(thesis, str):
+        findings.append({"severity": "error", "code": "visual_thesis_type",
+                         "detail": "visual_thesis must be a string"})
+    elif len(thesis.strip()) > 240:
+        findings.append({"severity": "error", "code": "visual_thesis_length",
+                         "detail": f"visual_thesis is {len(thesis.strip())} chars; keep it under 240 "
+                                   "so it stays one argument, not a summary of the paper"})
     panels = model.get("panels") or []
     for p in panels:
         if not isinstance(p, dict):
@@ -247,19 +302,48 @@ def check_abstract(model, symbols=None):
     if isinstance(chart, dict):
         if chart.get("panel") != "results":
             findings.append({"severity": "error", "code": "chart_panel", "detail": "chart.panel must be 'results'"})
+        encoding = chart.get("encoding", "bar")
+        if encoding not in CHART_ENCODINGS:
+            findings.append({"severity": "error", "code": "chart_encoding",
+                             "detail": f"chart.encoding {encoding!r} must be 'bar' or 'color_ramp'"})
+            encoding = "bar"  # keep validating the remaining fields with the safe default
         domain = chart.get("domain")
-        valid_domain = (isinstance(domain, list) and len(domain) == 2
-                        and all(is_number(v) for v in domain)
-                        and domain[0] < domain[1] and domain[0] <= 0 <= domain[1])
-        if not valid_domain:
-            findings.append({"severity": "error", "code": "chart_domain",
-                             "detail": "bar-length encoding needs a finite increasing domain containing zero"})
+        if encoding == "bar":
+            valid_domain = (isinstance(domain, list) and len(domain) == 2
+                            and all(is_number(v) for v in domain)
+                            and domain[0] < domain[1] and domain[0] <= 0 <= domain[1])
+            if not valid_domain:
+                findings.append({"severity": "error", "code": "chart_domain",
+                                 "detail": "bar-length encoding needs a finite increasing domain containing zero"})
+        else:
+            valid_domain = (isinstance(domain, list) and len(domain) == 2
+                            and all(is_number(v) for v in domain)
+                            and domain[0] < domain[1])
+            if not valid_domain:
+                findings.append({"severity": "error", "code": "chart_domain",
+                                 "detail": "colour-ramp encoding needs a finite increasing domain"})
+        ramp = chart.get("ramp")
+        ramp_ok = False
+        if encoding == "color_ramp":
+            if not isinstance(ramp, dict):
+                findings.append({"severity": "error", "code": "chart_ramp_missing",
+                                 "detail": "colour-ramp encoding needs chart.ramp with #RRGGBB from/to"})
+            else:
+                ramp_ok = all(HEX_RE.fullmatch(str(ramp.get(key) or "")) for key in ("from", "to"))
+                for key in ("from", "to"):
+                    if not HEX_RE.fullmatch(str(ramp.get(key) or "")):
+                        findings.append({"severity": "error", "code": "chart_ramp_colour",
+                                         "detail": f"chart.ramp.{key} must be #RRGGBB"})
         if not str(chart.get("unit") or "").strip():
             findings.append({"severity": "error", "code": "chart_unit", "detail": "chart.unit is required; use the actual source unit"})
         if not FORMAT_RE.fullmatch(str(chart.get("value_format") or "")):
             findings.append({"severity": "error", "code": "value_format", "detail": "value_format must look like '{:.2f}' or '{:.3g}' (max 60 digits)"})
-        if len(chart_series) > 3:
-            findings.append({"severity": "error", "code": "too_many_series", "detail": "at most three source-backed series fit the single-page chart"})
+        series_limit = 4 if encoding == "color_ramp" else 3
+        if len(chart_series) > series_limit:
+            detail = ("at most four source-backed points fit the single-page colour ramp"
+                      if encoding == "color_ramp" else
+                      "at most three source-backed series fit the single-page chart")
+            findings.append({"severity": "error", "code": "too_many_series", "detail": detail})
         series_seen = set()
         for index, s in enumerate(chart_series):
             if not isinstance(s, dict):
@@ -273,8 +357,21 @@ def check_abstract(model, symbols=None):
                 findings.append({"severity": "error", "code": "missing_numeric_value", "detail": f"series {sid} must have an actual finite numeric value; null is not zero"})
             elif valid_domain and not domain[0] <= s["value"] <= domain[1]:
                 findings.append({"severity": "error", "code": "value_out_of_domain", "detail": f"series {sid} value {s['value']} outside chart domain {domain}"})
-            if not HEX_RE.fullmatch(str(s.get("color") or "")):
-                findings.append({"severity": "error", "code": "series_colour", "detail": f"series {sid} needs a fixed #RRGGBB colour used by both bar and legend"})
+            if encoding == "bar":
+                if not HEX_RE.fullmatch(str(s.get("color") or "")):
+                    findings.append({"severity": "error", "code": "series_colour", "detail": f"series {sid} needs a fixed #RRGGBB colour used by both bar and legend"})
+            else:
+                declared = s.get("color")
+                if declared:
+                    if not HEX_RE.fullmatch(str(declared)):
+                        findings.append({"severity": "error", "code": "series_colour",
+                                         "detail": f"series {sid} colour must be #RRGGBB when declared"})
+                    elif ramp_ok and valid_domain and is_number(s.get("value")):
+                        expected = ramp_colour(s["value"], ramp, domain)
+                        delta = colour_distance(declared, expected)
+                        if delta > 3:
+                            findings.append({"severity": "error", "code": "series_colour_mismatch",
+                                             "detail": f"series {sid} colour {declared} is {delta}/255 away from the ramp interpolation {expected} at value {s['value']}; the legend colour must follow the value"})
             valid_evidence(findings, s, "series_no_evidence", f"series {sid} has no independent numerical source quote")
     return findings
 
