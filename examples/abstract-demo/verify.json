@@ -22,6 +22,12 @@
       "detail": "root chart title='Synthetic responsive-carrier comparison (interface example)'"
     },
     {
+      "check": "visual_thesis",
+      "target": "root metadata",
+      "status": "pass",
+      "detail": "model='Three conditions differ only in one measured readout, so equ' rendered='Three conditions differ only in one measured readout, so equal-length bars on a shared zero baseline make the comparison the argument; a pathway drawing would imply a mechanism the source does not test.'"
+    },
+    {
       "check": "four_panels",
       "target": "problem/method/results/conclusion",
       "status": "pass",
@@ -563,5 +569,5 @@
     }
   ],
   "scientific_judgement": "SVG-to-model consistency is not independent proof that the extracted interpretation matches the original source; source rereading remains required.",
-  "verified_at": "2026-12-09T13:21:16+08:00"
+  "verified_at": "2026-12-11T22:22:21+08:00"
 }
