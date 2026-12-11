@@ -10,7 +10,8 @@ from xml.sax.saxutils import escape, quoteattr
 from abstract_lib import (
     CANVAS_W, CANVAS_H, ROLES, ROLE_INFO, PANEL_BOXES, PANEL_COLORS,
     GENERATOR, TRACK_X_OFFSET, TRACK_W, CHART_Y_OFFSET, BAR_ROW_H,
-    attrs, chart_geometry, chart_row_y, chart_geometry, entity_box,
+    RAMP_X_OFFSET, RAMP_W, RAMP_Y_OFFSET, RAMP_STRIP_H, RAMP_MARKER_R,
+    attrs, chart_geometry, chart_row_y, ramp_colour, ramp_cx, entity_box,
     load_abstract, load_symbols, report, value_text, wrap_entity,
     wrap_statement, wrap_title,
 )
@@ -59,6 +60,9 @@ def render(model, symbols):
              f'<svg xmlns="http://www.w3.org/2000/svg" width="{fmt_float(CANVAS_W)}" '
              f'height="{fmt_float(CANVAS_H)}" viewBox="0 0 {fmt_float(CANVAS_W)} {fmt_float(CANVAS_H)}" data-generator="{GENERATOR}">']
     lines.append(f'<title>{escape(model["title"])}</title>')
+    if (model.get("visual_thesis") or "").strip():
+        lines.append('<metadata data-role="visual-thesis">'
+                     f'{escape(model["visual_thesis"].strip())}</metadata>')
     lines.append('<desc>Four-panel graphical abstract: A research question, B method, C core results with explicit source-data encoding, D conclusion. All assertions are controlled by the accompanying model.</desc>')
     lines += marker_defs(symbols)
     lines.append(f'<rect id="background" x="0" y="0" width="{CANVAS_W}" height="{CANVAS_H}" fill="#FFFFFF"/>')
@@ -172,6 +176,8 @@ def marker_attrs(spec, direction):
 
 
 def render_chart(lines, model, chart, symbols):
+    if chart.get("encoding", "bar") == "color_ramp":
+        return render_colour_ramp(lines, chart)
     x, y = PANEL_BOXES["results"][:2]
     unit = chart["unit"]
     n = len(chart["series"])
@@ -211,6 +217,74 @@ def render_chart(lines, model, chart, symbols):
                      f'data-role="axis-tick">{escape(value_text(value, "{:.3g}"))}</text>')
     lines.append(f'<text x="{x + TRACK_X_OFFSET + TRACK_W}" y="{baseline + 27}" '
                  f'{font_attrs(9, "#475569", "end")} data-role="axis-unit">{escape(unit)}</text>')
+    lines.append('</g>')
+
+
+def render_colour_ramp(lines, chart):
+    """Continuous colour ramp: one gradient strip plus a marker per observed value.
+
+    The strip spans chart.domain, so x position and fill both encode the same number
+    linearly. Markers carry data-value/data-cx/data-color for an independent read-back;
+    a declared series colour is used only when the model already checked it against the
+    interpolation, which keeps the legend tied to the value instead of to a category.
+    """
+    x, y = PANEL_BOXES["results"][:2]
+    unit = chart["unit"]
+    value_format = chart["value_format"]
+    domain = chart["domain"]
+    start, end = chart["ramp"]["from"], chart["ramp"]["to"]
+    cid = sanitize_id(chart["id"])
+    grad_id = f"ramp-grad-{cid}"
+    strip_x = x + RAMP_X_OFFSET
+    strip_y = y + RAMP_Y_OFFSET
+    lines.append(f'<g id="chart-{cid}" data-chart-id="{chart["id"]}" '
+                 f'data-panel-role="results" data-unit="{escape(unit)}" data-domain-min="{domain[0]}" '
+                 f'data-domain-max="{domain[1]}" data-value-format="{value_format}" '
+                 f'data-transform="linear" data-encoding="color_ramp" '
+                 f'data-ramp-from="{start}" data-ramp-to="{end}">')
+    lines.append('<defs>')
+    lines.append(f'<linearGradient id="{grad_id}" x1="0%" y1="0%" x2="100%" y2="0%">')
+    lines.append(f'<stop offset="0%" stop-color="{start}"/>')
+    lines.append(f'<stop offset="100%" stop-color="{end}"/>')
+    lines.append('</linearGradient>')
+    lines.append('</defs>')
+    lines.append(f'<rect id="ramp-strip-{cid}" data-role="ramp-strip" data-from="{start}" data-to="{end}" '
+                 f'x="{fmt_float(strip_x)}" y="{fmt_float(strip_y)}" width="{fmt_float(RAMP_W)}" '
+                 f'height="{fmt_float(RAMP_STRIP_H)}" rx="2" fill="url(#{grad_id})"/>')
+    tick_y = strip_y + RAMP_STRIP_H + 13
+    for index, fraction in enumerate((0.0, 0.5, 1.0)):
+        tick_value = float(domain[0]) + fraction * (float(domain[1]) - float(domain[0]))
+        tick_x = strip_x + fraction * RAMP_W
+        tick_text = value_text(tick_value, value_format) + (f" {unit}" if unit else "")
+        lines.append(f'<text id="ramp-tick-{cid}-{index}" data-role="ramp-tick" '
+                     f'data-fraction="{fraction:g}" data-value="{fmt_float(tick_value)}" '
+                     f'x="{fmt_float(tick_x)}" y="{fmt_float(tick_y)}" '
+                     f'{font_attrs(8.5, "#64748B", ("start", "middle", "end")[index])}>{escape(tick_text)}</text>')
+    lines.append(f'<text x="{fmt_float(strip_x + RAMP_W)}" y="{fmt_float(tick_y + 15)}" '
+                 f'{font_attrs(9, "#475569", "end")} data-role="axis-unit">{escape(unit)}</text>')
+    for index, series in enumerate(chart["series"]):
+        sid = sanitize_id(series["id"])
+        cx = ramp_cx(series["value"], domain, x)
+        cy = strip_y + RAMP_STRIP_H / 2
+        colour = series.get("color") or ramp_colour(series["value"], chart["ramp"], domain)
+        lane = index % 2
+        value_y = strip_y - 10 - lane * 26
+        label_y = value_y - 11
+        lines.append(f'<g id="ramp-point-{sid}" data-ramp-point="{series["id"]}" '
+                     f'data-series-id="{series["id"]}"' + attrs(series.get("evidence", {})) + '>')
+        lines.append(f'<line x1="{fmt_float(cx)}" y1="{fmt_float(value_y + 3)}" x2="{fmt_float(cx)}" '
+                     f'y2="{fmt_float(strip_y)}" stroke="#94A3B8" stroke-width="0.7" data-role="ramp-leader"/>')
+        lines.append(f'<circle id="ramp-marker-{sid}" data-role="ramp-marker" '
+                     f'data-series-id="{series["id"]}" data-value="{series["value"]}" '
+                     f'data-cx="{fmt_float(cx)}" data-color="{colour}" cx="{fmt_float(cx)}" '
+                     f'cy="{fmt_float(cy)}" r="{fmt_float(RAMP_MARKER_R)}" fill="{colour}" '
+                     f'stroke="#FFFFFF" stroke-width="1.6"/>')
+        lines.append(f'<text x="{fmt_float(cx)}" y="{fmt_float(label_y)}" '
+                     f'{font_attrs(8.5, "#334155", "middle")} data-role="ramp-label">{escape(series["label"])}</text>')
+        lines.append(f'<text x="{fmt_float(cx)}" y="{fmt_float(value_y)}" '
+                     f'{font_attrs(9, "#111827", "middle", weight=True)} data-role="ramp-value">'
+                     f'{escape(value_text(series["value"], value_format))}</text>')
+        lines.append('</g>')
     lines.append('</g>')
 
 
@@ -265,16 +339,29 @@ def render_global_legend(lines, model):
         lines.append(f'<text x="48" y="737" {font_attrs(9.5, "#475569")}>Dashed line + ? = direction unknown; other dashed types are defined above.</text>')
     chart = model.get("chart")
     if chart:
-        lines.append('<g id="legend-item-linear-value" data-legend-key="linear_value">')
-        lines.append(f'<rect x="725" y="725" width="40" height="12" rx="2" fill="#64748B"/>')
-        lines.append(f'<text x="775" y="736" {font_attrs(9.5, "#334155")}>length: actual value · linear, zero baseline</text>')
-        lines.append('</g>')
+        encoding = chart.get("encoding", "bar")
+        if encoding == "color_ramp":
+            grad_id = f'ramp-grad-{sanitize_id(chart["id"])}'
+            lines.append('<g id="legend-item-linear-colour" data-legend-key="linear_colour">')
+            lines.append(f'<rect x="725" y="725" width="40" height="12" rx="2" fill="url(#{grad_id})"/>')
+            lines.append(f'<text x="775" y="736" {font_attrs(9.5, "#334155")}>colour: value mapped linearly across the domain</text>')
+            lines.append('</g>')
+        else:
+            lines.append('<g id="legend-item-linear-value" data-legend-key="linear_value">')
+            lines.append(f'<rect x="725" y="725" width="40" height="12" rx="2" fill="#64748B"/>')
+            lines.append(f'<text x="775" y="736" {font_attrs(9.5, "#334155")}>length: actual value · linear, zero baseline</text>')
+            lines.append('</g>')
         lines.append(f'<text x="48" y="765" {font_attrs(9.5, "#475569")}>Source series colours · unit: {escape(chart["unit"])}</text>')
         for index, series in enumerate(chart["series"]):
-            x = 328 + index * 269
+            if encoding == "color_ramp":
+                x = 328 + index * 210
+                colour = series.get("color") or ramp_colour(series["value"], chart["ramp"], chart["domain"])
+            else:
+                x = 328 + index * 269
+                colour = series["color"]
             lines.append(f'<g id="legend-series-{sanitize_id(series["id"])}" data-legend-series-id="{series["id"]}" '
-                         f'data-legend-label="{series["label"]}" data-legend-color="{series["color"]}">')
-            lines.append(f'<rect x="{x}" y="754" width="14" height="11" rx="2" fill="{series["color"]}"/>')
+                         f'data-legend-label="{series["label"]}" data-legend-color="{colour}">')
+            lines.append(f'<rect x="{x}" y="754" width="14" height="11" rx="2" fill="{colour}"/>')
             lines.append(f'<text x="{x + 22}" y="765" {font_attrs(9.5, "#334155")}>{escape(series["label"])}</text>')
             lines.append('</g>')
     else:
@@ -302,10 +389,14 @@ def main():
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
+    encoding = (model.get("chart") or {}).get("encoding", "bar")
+    mapping = ("x position and colour = linear position of value in domain; unit and data quote retained"
+               if encoding == "color_ramp" else
+               "length=abs(remap(value)-remap(0)); unit and data quote retained")
     payload = {"status": "rendered", "generator": GENERATOR,
                "svg": str(target), "canvas": [CANVAS_W, CANVAS_H],
                "roles": list(ROLES), "fixed_reading_order": True,
-               "numeric_mapping": "length=abs(remap(value)-remap(0)); unit and data quote retained",
+               "numeric_mapping": mapping,
                "warnings": [f for f in report(model, symbols)["findings"] if f["severity"] == "warn"]}
     if args.report:
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)
