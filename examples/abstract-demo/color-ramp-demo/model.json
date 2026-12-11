@@ -1,0 +1,39 @@
+{
+  "title": "Synthetic continuous-expression colour ramp (interface example)",
+  "uncertainties": ["Synthetic fixture: no replicate, potency, dose-response or in vivo claim is supported."],
+  "panels": [
+    {"id":"P","role":"problem","title":"Ask about a continuous dose","statement":"Does inducer dose change relative reporter expression? The direction is an open question.","evidence":{"quote":"does increasing inducer dose change","locator":"source.md line 7","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"M","role":"method","title":"Dose, incubate, read","statement":"A synthetic dose series is incubated with a reporter line and read as relative fluorescence.","evidence":{"quote":"a synthetic dose series is incubated with a reporter line","locator":"source.md line 10","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"R","role":"results","title":"One continuous ramp","statement":"Four synthetic expression values share one colour ramp; position and colour encode the same number.","evidence":{"quote":"The synthetic series has four explicit expression values on one continuous scale.","locator":"source.md line 14","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"C","role":"conclusion","title":"Bound the synthetic reading","statement":"Expression is highest at the high dose in this synthetic series; no real dose-response claim follows.","evidence":{"quote":"No real dose-response, potency or in vivo claim is supported by this file.","locator":"source.md line 21","source":"synthetic colour-ramp interface fixture v1.0"}}
+  ],
+  "entities": [
+    {"id":"INDUCER","panel":"problem","slot":0,"label":"Inducer concentration","kind":"molecule","evidence":{"quote":"increasing inducer dose","locator":"source.md line 7","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"REPORTER","panel":"problem","slot":1,"label":"Reporter expression","kind":"result","evidence":{"quote":"relative reporter expression","locator":"source.md line 8","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"DOSE_SERIES","panel":"method","slot":0,"label":"Dose series","kind":"method","evidence":{"quote":"a synthetic dose series","locator":"source.md line 10","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"INCUBATION","panel":"method","slot":1,"label":"Reporter incubation","kind":"process","evidence":{"quote":"incubated with a reporter line","locator":"source.md line 10","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"READOUT","panel":"method","slot":2,"label":"Fluorescence readout","kind":"method","evidence":{"quote":"relative fluorescence in arbitrary units (a.u.)","locator":"source.md line 11","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"HIGH","panel":"conclusion","slot":0,"label":"Highest synthetic expression","kind":"result","evidence":{"quote":"relative reporter expression is highest at the high","locator":"source.md line 20","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"LIMIT","panel":"conclusion","slot":1,"label":"No real dose-response claim","kind":"conclusion","evidence":{"quote":"No real dose-response, potency or in vivo claim is supported by this file.","locator":"source.md line 21","source":"synthetic colour-ramp interface fixture v1.0"}}
+  ],
+  "relations": [
+    {"id":"Q_EFFECT","from":"INDUCER","to":"REPORTER","type":"modifies","direction":"unknown","label":"?","evidence":{"quote":"does increasing inducer dose change","locator":"source.md line 7","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"M_DOSE_INCUBATE","from":"DOSE_SERIES","to":"INCUBATION","type":"precedes","direction":"A_to_B","evidence":{"quote":"a synthetic dose series is incubated with a reporter line","locator":"source.md line 10","source":"synthetic colour-ramp interface fixture v1.0"}},
+    {"id":"M_INCUBATE_READ","from":"INCUBATION","to":"READOUT","type":"precedes","direction":"A_to_B","evidence":{"quote":"incubated with a reporter line and read as","locator":"source.md line 10","source":"synthetic colour-ramp interface fixture v1.0"}}
+  ],
+  "chart": {
+    "id":"EXPRESSION_RAMP",
+    "panel":"results",
+    "encoding":"color_ramp",
+    "unit":"a.u.",
+    "domain":[0.5,12],
+    "value_format":"{:.1f}",
+    "ramp":{"from":"#FDE68A","to":"#B91C1C"},
+    "series":[
+      {"id":"MOCK","label":"Mock","value":0.8,"evidence":{"quote":"Mock treatment gives relative reporter expression 0.8 a.u.","locator":"source.md line 15","source":"synthetic colour-ramp interface fixture v1.0"}},
+      {"id":"LOW_DOSE","label":"Low dose","value":2.4,"color":"#F2C578","evidence":{"quote":"Low dose gives relative reporter expression 2.4 a.u.","locator":"source.md line 16","source":"synthetic colour-ramp interface fixture v1.0"}},
+      {"id":"MID_DOSE","label":"Mid dose","value":6.1,"evidence":{"quote":"Mid dose gives relative reporter expression 6.1 a.u.","locator":"source.md line 17","source":"synthetic colour-ramp interface fixture v1.0"}},
+      {"id":"HIGH_DOSE","label":"High dose","value":11.4,"color":"#BD2722","evidence":{"quote":"High dose gives relative reporter expression 11.4 a.u.","locator":"source.md line 18","source":"synthetic colour-ramp interface fixture v1.0"}}
+    ]
+  }
+}
