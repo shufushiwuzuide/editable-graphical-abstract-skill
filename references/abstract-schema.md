@@ -93,6 +93,62 @@
 本模板所表达的内容。`unit` 非空且必须与源一致。测量数据不足时 `chart:null`，
 结果面板仍只表达可靠定性结果，不生成任意长度或颜色的假数据条。
 
+## 色阶编码（连续变量）
+
+`chart.encoding` 缺省为 `"bar"`，即上面的长度编码；取值改为 `"color_ramp"` 时，同一份
+来源数值改用连续色阶表达。它适用于源数据本身就是连续量、且点与点之间的远近有意义的情形：
+剂量、表达水平、浓度、温度、时间等。分类条件（处理组、基因型、材料种类）不是连续变量，
+应继续用条形或文字标签。
+
+```json
+"chart": {
+  "id":"dose_ramp", "panel":"results", "encoding":"color_ramp",
+  "unit":"a.u.", "domain":[0.5,12.0], "value_format":"{:.1f}",
+  "ramp":{"from":"#FDE68A","to":"#B91C1C"},
+  "series":[
+    {"id":"low_dose", "label":"Low dose", "value":2.4, "color":"#F2C578",
+     "evidence":{"quote":"Low dose = 2.4 a.u.","locator":"Table 1 row 2",
+                 "source":"source.md line 16"}}
+  ]
+}
+```
+
+| field | meaning |
+|---|---|
+| `ramp.from` / `ramp.to` | 渐变两端，必须是 `#RRGGBB`；`from` 对应 `domain` 最小值，`to` 对应最大值 |
+| `series[].value` | 必填有限数值，且必须落在 `domain` 区间内；位置 = (value−min)/(max−min) |
+| `series[].color` | 可选 `#RRGGBB`；缺省时渲染器按 value 的线性位置插值取色 |
+| `domain` | 色阶只需有限递增区间，**不要求包含 0**（没有零基线概念） |
+
+颜色插值在 sRGB 三个通道上线性进行，使渲染器与回读器从同一模型得到完全相同的
+`#RRGGBB`。若显式给出 `series[].color`，它必须与插值结果在每通道 ±3/255 以内一致；
+超出时 `abstract_lib.py` 报 `series_colour_mismatch`，因为图例颜色已经不再对应该数值。
+色阶最多容纳 4 个点（条形仍是最多 3 个系列），每点都要有自己的数值来源引文。
+
+渲染结果包含：一条 `<linearGradient>` 填充的水平色带（`data-role="ramp-strip"`，带
+`data-from`/`data-to`），domain 两端与中点的刻度文字（带单位，`data-role="ramp-tick"`），
+以及每个 series 一个圆形标记（`data-role="ramp-marker"`，带 `data-value`、`data-cx`、
+`data-color`、`data-series-id`）和它旁边的 label 与数值文本。色带、标记、刻度都有稳定
+id；标记圆心 x 与数值在 domain 中的线性位置一致，容差 0.011 画布单位。
+
+**边界：色阶不是分类色。** 不能把一个分类调色板（为区分类别而选的颜色）直接当作色阶，
+也不能用色阶给无序类别强行排出高低。反过来，色阶端点不应复用面板强调色或系列分类色。
+只有源数据给出真实连续数值时才声明色阶；没有数值就 `chart:null`，不凭颜色深浅暗示
+不存在的数量差异。
+
+## 选型理由（`visual_thesis`）
+
+题面第一项是"选什么图、为什么这张图能说明问题"。这个判断必须写下来，否则读者无法区分
+"设计"与"应付"：
+
+```json
+"visual_thesis": "三种条件只有一个测量读数不同，因此共享零基线的等长条形就是论证本身；画通路图会暗示源并未检验的机制。"
+```
+
+一句话，≤240 字符，指明**版式选择与结论之间的论证关系**，不是论文摘要。渲染时写入根节点
+`<metadata data-role="visual-thesis">`，回读比对模型与页内文本，清单同样记录；缺失时模型
+校验给 `visual_thesis_missing` 警告，类型错误或超长报错。
+
 ## 比例尺（仅当源给出真实尺度）
 
 物理对象（细胞、材料、器件、样本）没有比例尺就无法被定量阅读，但自拟尺度比没有更糟。
@@ -110,7 +166,9 @@
 
 `verify_abstract.py` 检查四个角色、来源与面板陈述、各实体的文本和位置、科学标识、
 关系类型/方向/箭头几何、虚线、图例样式，以及真实条形矩形的 x、width、零基线、显示值、
-单位、线性映射和图例。数值反例与颜色图例不一致会失败。
+单位、线性映射和图例。数值反例与颜色图例不一致会失败。色阶编码走同一回读入口，但跳过
+条形专有的 `data_length`、`data_zero_baseline`、`data_x/width` 判据，改为核对色带
+from/to、每个标记的 data-value/圆心位置/填充色、domain 两端刻度与单位；任一不符即 fail。
 
 它**不能证明模型自己对原始材料的科学解释正确**，也不能只有引用存在就赋予源所没有的
 因果强度。对原文、上下文与图注的再次阅读已由 Agent 进行，未明确项进入 uncertainties。
