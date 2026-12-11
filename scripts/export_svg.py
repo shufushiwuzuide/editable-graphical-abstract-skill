@@ -629,11 +629,32 @@ def export_png(svg_path, png_path, dpi=300):
     ):
         backend, _ = attempt(name, fn)
         if backend is not None:
-            info = {"backend": backend, "attempts": attempts}
+            stamped = _stamp_dpi(png_path, dpi)
+            info = {"backend": backend, "attempts": attempts, "dpi_stamped": stamped}
             if pil_notes:
                 info["notes"] = pil_notes
             return info, None
     return None, {"error": "all PNG backends failed", "attempts": attempts}
+
+
+def _stamp_dpi(png_path, dpi):
+    """Write the DPI into the PNG metadata.
+
+    Rasterisers usually produce the right pixel count but no pHYs chunk, so a file
+    named "300dpi" carries no DPI at all. A downstream print/prepress check would
+    then treat the claim as unverified. Stamping is lossless for the pixels.
+    """
+    try:
+        from PIL import Image
+        with Image.open(png_path) as im:
+            px = im.size
+            has = (im.info.get("dpi") or (0, 0))[0]
+            if has and abs(has - dpi) < 1:
+                return {"already": has}
+            im.save(png_path, dpi=(dpi, dpi), optimize=True)
+        return {"stamped": dpi, "px": px}
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
 
 
 # ------------------------------------------------------------------ PDF
