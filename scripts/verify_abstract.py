@@ -70,7 +70,9 @@ def index_svg(path):
                 "stroke": path.get("stroke") if path is not None else None,
                 "axis": tuple(float(v) for v in m.groups()) if m else None,
             }
-        if el.get("data-role") in ROLES and el.get("data-evidence-quote") is not None and el.get("id", "").startswith("panel-"):
+        if el.get("data-role") in ROLES and el.get("id", "").startswith("panel-") and (
+                el.get("data-evidence-quote") is not None
+                or el.get("data-panel-status") == "not_supported"):
             rect = next((c for c in children if tag(c) == "rect"), None)
             statements = [c for c in children if tag(c) == "text" and c.get("data-role") == "panel-statement"]
             statements.sort(key=lambda c: int(c.get("data-line-index", 0)))
@@ -127,6 +129,66 @@ def index_svg(path):
     return root, nodes, edges, panels, series, legends, title.text if title is not None else "", ramp
 
 
+def _numbers(text):
+    """Numeric tokens in a rendered string, ignoring panel letters and version-like ids."""
+    return {m.group(0) for m in re.finditer(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", text or "")}
+
+
+def verify_numeric_provenance(root, model, row):
+    """Every number on the page must come from a source quote or from a chart value.
+
+    "Material that was not supplied must not be invented" is only enforceable if a number
+    without a source is detectable. Axis ticks and value labels produced by the renderer
+    are excluded: their provenance is already checked against the model's own numbers.
+    Everything else — panel statements, entity labels, relation labels, titles — has to
+    appear verbatim in some evidence quote, or it is a number the figure made up.
+    """
+    quotes = []
+    for bucket in ("panels", "entities", "relations"):
+        for item in model.get(bucket) or []:
+            ev = item.get("evidence") or {}
+            quotes.append(str(ev.get("quote") or ""))
+    for series in ((model.get("chart") or {}).get("series")) or []:
+        quotes.append(str((series.get("evidence") or {}).get("quote") or ""))
+        quotes.append(str(series.get("value")))
+    corpus = " ".join(quotes)
+    allowed = _numbers(corpus)
+
+    # "≈2" or "about 2-fold" is not the number 2: turning it into an exact bar length is
+    # the quietest form of inventing data, so approximated values are reported.
+    approx = set()
+    for m in re.finditer(r"(?:≈|~|约|approx\.?|about|ca\.)\s*(\d+(?:\.\d+)?)", corpus, re.I):
+        approx.add(m.group(1))
+    chart = model.get("chart") or {}
+    chart_values = [str(s.get("value")) for s in chart.get("series") or []]
+    approximate_values = [v for v in chart_values
+                          if any(v.rstrip("0").rstrip(".") == a.rstrip("0").rstrip(".")
+                                 for a in approx)]
+    if approximate_values:
+        row("value_precision", "chart series", None,
+            f"series value(s) {approximate_values} match an approximated quantity in the "
+            f"source; the bar reads as exact, keep the hedge in the label or drop the number")
+    else:
+        row("value_precision", "chart series", True,
+            "no series value is presented as exact when the source only approximates it")
+
+    derived_roles = {"axis-tick", "ramp-tick", "series-value", "ramp-value", "axis-unit"}
+    unbacked = []
+    for el in root.iter():
+        if tag(el) != "text":
+            continue
+        if el.get("data-role") in derived_roles:
+            continue
+        for token in _numbers(el.text):
+            if token not in allowed and token.rstrip("0").rstrip(".") not in {
+                    a.rstrip("0").rstrip(".") for a in allowed}:
+                unbacked.append({"text": (el.text or "")[:60], "role": el.get("data-role"),
+                                 "number": token})
+    row("numeric_provenance", "all page numbers", not unbacked,
+        f"{len(unbacked)} number(s) not found in any evidence quote: {unbacked[:3]}"
+        if unbacked else f"every printed number traces to a source quote ({len(allowed)} seen)")
+
+
 def verify(model, path, symbols):
     checks = []
 
@@ -154,8 +216,20 @@ def verify(model, path, symbols):
         row("visual_thesis", "root metadata", True,
             "not declared in the model; figure choice stays unstated")
     row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
+    verify_numeric_provenance(root, model, row)
     for panel in sorted(model["panels"], key=lambda p: ROLES.index(p["role"])):
         role = panel["role"]
+        if panel.get("status") == "not_supported":
+            # the panel is a drawn gap: check the marker and the note, not a statement
+            holder = root.find(f".//*[@id='panel-{role}']")
+            rect = holder.find(".//*[@data-role='panel-unsupported']") if holder is not None else None
+            notes = [t.text for t in holder.iter()
+                     if t.get("data-role") == "panel-unsupported-note"] if holder is not None else []
+            note = str(panel.get("note") or "").strip()
+            rendered_note = " ".join(x for x in notes if x)
+            row("panel_unsupported", role, rect is not None and note[:24] in rendered_note,
+                f"placeholder={rect is not None} note={rendered_note[:60]!r}")
+            continue
         if role not in panels:
             row("panel_evidence", role, False, "panel missing from read-back")
             continue

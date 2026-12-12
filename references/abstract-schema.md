@@ -19,6 +19,11 @@
 | `results` | C 左下 | 来源支持的主要观察或真实数值；不把统计推断缺省为已证明 |
 | `conclusion` | D 右下 | 结果支持的结论及样本/条件/因果限定，不扩张到未研究情境 |
 
+某个面板所需的材料确实不存在时，该面板写 `"status": "not_supported"` 与 `note`（说明缺什么，≤120 字），
+省略 `statement` 与 `evidence`：渲染为带斜纹的缺口框，四面板仍齐，回读核对标记与说明文字，
+`result.json` 记 `partial`，缺口进 `gap_categories.missing_material`。有 `status` 而非 `not_supported` 的面板
+按普通面板校验，缺引文即失败。
+
 ```json
 {
   "id":"M", "role":"method", "title":"Prepare, incubate, measure",

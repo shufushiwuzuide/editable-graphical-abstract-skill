@@ -281,6 +281,7 @@ def main():
     ap.add_argument("--out", required=True, help="output inventory JSON path")
     ap.add_argument("--max-pages", type=int, default=60,
                     help="max PDF pages to parse (default 60)")
+    ap.add_argument("--result", help="when no material can be read, record status=unable here")
     args = ap.parse_args()
 
     if not os.path.exists(args.input):
@@ -311,11 +312,31 @@ def main():
         "usage_note": "locators reference file path + page/section; keep them "
                       "verbatim in the page evidence map",
     }
+    # nothing readable means the figure cannot be grounded; say so instead of guessing
+    readable = [f for f in files if f.get("status") == "ok"
+                and (f.get("chars") or f.get("sections") or f.get("n_lines") or f.get("n_chars"))]
+    inventory["readable_files"] = len(readable)
+    inventory["verdict"] = "unable" if not readable else ("partial" if n_err else "ok")
+    if not readable:
+        inventory["missing"] = ("no file under the input path yielded readable text; "
+                               "a figure built now would not be source-bound")
+    if args.result and not readable:
+        try:
+            res = json.load(open(args.result, encoding="utf-8")) if os.path.isfile(args.result) else {}
+        except json.JSONDecodeError:
+            res = {}
+        res.update({"status": "unable",
+                    "missing": inventory["missing"],
+                    "coverage": {"gap_categories": {"missing_material": [inventory["missing"]]}}})
+        with open(args.result, "w", encoding="utf-8") as fh:
+            json.dump(res, fh, ensure_ascii=False, indent=2)
+
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(inventory, f, ensure_ascii=False, indent=1)
     print(json.dumps({"status": "ok" if n_err == 0 else "partial",
-                      "n_files": len(files), "n_errors": n_err,
+                      "verdict": inventory["verdict"],
+                      "n_files": len(files), "n_readable": len(readable), "n_errors": n_err,
                       "n_warnings": n_warn, "out": args.out},
                      ensure_ascii=False))
 

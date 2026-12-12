@@ -10,8 +10,7 @@
 
 - `source.md`：有版本标记的显式合成材料输入；
 - `model.json`：证据定位、实体/关系和真实渲染所依据的数值接口（`encoding` 缺省为条形）；
-- `abstract.svg`：已生成的**合成示意输出**，包含可编辑节点、文本、关系、条形与图例；
-- `verify.json`：该输出对模型的真实回读结果，不包含平台评审结论。
+- `abstract.svg`：已生成的**合成示意输出**，包含可编辑节点、文本、关系、条形与图例。
 
 `abstract-demo/color-ramp-demo/` 文件：
 
@@ -19,22 +18,18 @@
 - `model.json`：`chart.encoding:"color_ramp"`，含 `ramp.from/to`、4 个真实数值点、
   domain 端点与每点独立 evidence；其中两点显式给出与插值一致的 `color`，两点留空由
   渲染器按 domain 线性位置插值；
-- 该目录默认不预置 SVG/verify，按下面命令生成到临时位置。
+- 该目录默认不预置 SVG，按下面命令生成到临时位置。
+
+回读报文与导出件都可重算，不随包提交：
 
 ```bash
-python scripts/abstract_lib.py examples/abstract-demo/model.json \
-  --out examples/abstract-demo/model-check.json
-python scripts/make_abstract.py examples/abstract-demo/model.json \
-  -o examples/abstract-demo/abstract.svg --report examples/abstract-demo/render.json
-python scripts/verify_abstract.py examples/abstract-demo/model.json \
-  examples/abstract-demo/abstract.svg --out examples/abstract-demo/verify.json
-python scripts/export_svg.py examples/abstract-demo/abstract.svg \
-  --outdir examples/abstract-demo/exports --dpi 300 --pdf
-
-python scripts/make_abstract.py examples/abstract-demo/color-ramp-demo/model.json \
-  -o /tmp/color-ramp-demo/abstract.svg
-python scripts/verify_abstract.py examples/abstract-demo/color-ramp-demo/model.json \
-  /tmp/color-ramp-demo/abstract.svg --out /tmp/color-ramp-demo/verify.json
+python abstract.py probe --input examples/abstract-demo --out /tmp/work/inventory.json
+python abstract.py build --model examples/abstract-demo/model.json \
+  --outdir /tmp/work/out --work /tmp/work
+python abstract.py verify examples/abstract-demo/model.json \
+  examples/abstract-demo/abstract.svg --out /tmp/work/verify.json
+python abstract.py build --model examples/abstract-demo/color-ramp-demo/model.json \
+  --outdir /tmp/work/ramp --work /tmp/work
 ```
 
 `python scripts/smoke_test.py` 在临时目录完成同一条链（递归扫描

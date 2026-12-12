@@ -229,6 +229,17 @@ def check_abstract(model, symbols=None):
         if role in role_seen:
             findings.append({"severity": "error", "code": "duplicate_panel_role", "detail": role})
         role_seen[role] = p
+        if p.get("status") == "not_supported":
+            # a panel the material does not support is drawn as a labelled gap, not invented
+            note = str(p.get("note") or "").strip()
+            if not note:
+                findings.append({"severity": "error", "code": "unsupported_panel_no_note",
+                                 "detail": f"panel {role} is marked not_supported; say what the "
+                                           "material does not report"})
+            elif len(note) > 120:
+                findings.append({"severity": "warn", "code": "unsupported_note_long",
+                                 "detail": f"panel {role} note is {len(note)} chars; keep it short"})
+            continue
         valid_evidence(findings, p, "panel_no_evidence", f"panel {role} has no verbatim evidence quote")
         if len(wrap_statement(p)) > 2:
             findings.append({"severity": "warn", "code": "statement_near_limit",

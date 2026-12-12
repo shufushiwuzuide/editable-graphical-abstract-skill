@@ -39,7 +39,11 @@ def marker_defs(symbols):
             f'refX="{ref[0]}" refY="{ref[1]}" markerWidth="12" markerHeight="12" '
             f'markerUnits="userSpaceOnUse" orient="{"auto-start-reverse" if triangle else "auto"}">'
             f'<path d="{marker["svg_path"]}" {style}/></marker>')
-    out.append("</defs>")
+    out.append('</defs>')
+    # one hatch marks a panel the material does not support; drawn only when used
+    out.insert(-1, '<pattern id="unsupported-hatch" width="8" height="8" patternUnits="userSpaceOnUse" '
+                   'patternTransform="rotate(45)"><rect width="8" height="8" fill="#F1F5F9"/>'
+                   '<line x1="0" y1="0" x2="0" y2="8" stroke="#CBD5E1" stroke-width="1.5"/></pattern>')
     return out
 
 
@@ -78,6 +82,7 @@ def render(model, symbols):
         x, y, w, h = PANEL_BOXES[role]
         accent = PANEL_COLORS[role]
         lines.append(f'<g id="panel-{role}" data-panel-id="{panel["id"]}" data-role="{role}"'
+                     + (f' data-panel-status="{panel["status"]}"' if panel.get("status") else "")
                      + attrs(panel.get("evidence", {})) + '>')
         lines.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="13" '
                      f'fill="#F8FAFC" stroke="{accent}" stroke-opacity="0.35" stroke-width="1.35"/>')
@@ -87,6 +92,15 @@ def render(model, symbols):
         lines.append(f'<text x="{x + 58}" y="{y + 48}" {font_attrs(9.5, accent)}>{role_label}</text>')
         for index, text in enumerate(wrap_statement(panel)):
             lines.append(f'<text x="{x + 20}" y="{y + 70 + index * 16}" {font_attrs(10.5, "#334155")} data-role="panel-statement" data-line-index="{index}">{escape(text)}</text>')
+        if panel.get("status") == "not_supported":
+            # the material does not support this panel; draw the gap rather than invent it
+            lines.append(f'<rect x="{x + 16}" y="{y + 58}" width="{w - 32}" height="{h - 78}" rx="8" '
+                         f'fill="url(#unsupported-hatch)" stroke="#94A3B8" stroke-dasharray="4 3" '
+                         f'stroke-width="1" data-role="panel-unsupported"/>')
+            note = str(panel.get("note") or "source material does not report this element")
+            for index, text in enumerate(wrap_label(note, w - 56, 10)[:3]):
+                lines.append(f'<text x="{x + w / 2}" y="{y + 82 + index * 14}" text-anchor="middle" '
+                             f'{font_attrs(10, "#475569")} data-role="panel-unsupported-note">{escape(text)}</text>')
         lines.append('</g>')
 
     by_id = {e["id"]: e for e in model["entities"]}
