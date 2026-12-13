@@ -18,6 +18,14 @@ ROLE_INFO = {
     "results": ("C", "CORE RESULTS"),
     "conclusion": ("D", "CONCLUSION"),
 }
+FIGURE_TYPES = ("graphical_abstract", "mechanism", "schematic", "flowchart", "chart")
+FIGURE_TYPE_INFO = {
+    "graphical_abstract": "Four-panel graphical abstract",
+    "mechanism": "Biological mechanism / pathway",
+    "schematic": "Schematic diagram",
+    "flowchart": "Flowchart",
+    "chart": "Data chart",
+}
 CANVAS_W, CANVAS_H = 1200.0, 800.0
 PANEL_W, PANEL_H = 560.0, 282.0
 PANEL_BOXES = {
@@ -26,6 +34,7 @@ PANEL_BOXES = {
     "results": (32.0, 390.0, PANEL_W, PANEL_H),
     "conclusion": (608.0, 390.0, PANEL_W, PANEL_H),
 }
+SINGLE_BOX = (32.0, 86.0, 1136.0, 586.0)
 PANEL_COLORS = {
     "problem": "#2563EB", "method": "#0F766E",
     "results": "#B45309", "conclusion": "#6D28D9",
@@ -39,13 +48,17 @@ RAMP_X_OFFSET, RAMP_W = 96.0, 400.0
 RAMP_Y_OFFSET = 176.0
 RAMP_STRIP_H = 12.0
 RAMP_MARKER_R = 7.5
-CHART_ENCODINGS = ("bar", "color_ramp")
+CHART_ENCODINGS = ("bar", "color_ramp", "line", "scatter")
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FORMAT_RE = re.compile(r"^\{:\.(?:[0-9]|[1-5][0-9]|60)[fg]\}$")
 ENTITY_KINDS = {
     "object", "material", "molecule", "cell", "sample", "method",
     "process", "result", "conclusion", "decision", "other",
+    # biological-source figures (e.g. figure03 pathways / mechanisms)
+    "protein", "gene", "receptor", "complex", "small_molecule",
+    "compartment", "tissue",
 }
+GROUP_KINDS = ("compartment", "membrane")
 
 
 def is_number(v):
@@ -62,9 +75,11 @@ def load_abstract(path):
     if not isinstance(model, dict):
         raise ValueError("graphical-abstract model must be a JSON object")
     model.setdefault("title", "Source-bound graphical abstract")
+    model.setdefault("figure_type", "graphical_abstract")
     model.setdefault("panels", [])
     model.setdefault("entities", [])
     model.setdefault("relations", [])
+    model.setdefault("groups", [])
     model.setdefault("chart", None)
     model.setdefault("uncertainties", [])
     model.setdefault("visual_thesis", "")
@@ -103,17 +118,34 @@ def panel_origin(role):
     return x, y
 
 
-def entity_box(entity):
-    """Deterministic slot placement; six slots per ordinary panel."""
-    if entity.get("slot") not in range(6):
+def entity_box(entity, figure_type="graphical_abstract"):
+    """Deterministic slot placement.
+
+    Four-panel figures give six slots per panel. Non-four-panel figures (mechanism,
+    schematic, flowchart, chart) place up to twelve entities on one full-width grid,
+    so a pathway or flow does not have to be squeezed into a problem/method/results/
+    conclusion frame the source never claimed.
+    """
+    if figure_type == "graphical_abstract":
+        if entity.get("slot") not in range(6):
+            return None
+        x, y = panel_origin(entity["panel"])
+        slot = int(entity["slot"])
+        col, row = slot % 3, slot // 3
+        cell_w = (PANEL_W - 36.0) / 3.0
+        width, height = 158.0, 45.0
+        left = x + 18.0 + col * cell_w + (cell_w - width) / 2.0
+        top = y + 117.0 + row * 66.0
+        return left, top, width, height
+    if entity.get("slot") not in range(12):
         return None
-    x, y = panel_origin(entity["panel"])
+    x, y = SINGLE_BOX[0], SINGLE_BOX[1]
     slot = int(entity["slot"])
-    col, row = slot % 3, slot // 3
-    cell_w = (PANEL_W - 36.0) / 3.0
-    width, height = 158.0, 45.0
+    col, row = slot % 4, slot // 4
+    cell_w = (SINGLE_BOX[2] - 36.0) / 4.0
+    width, height = 250.0, 45.0
     left = x + 18.0 + col * cell_w + (cell_w - width) / 2.0
-    top = y + 117.0 + row * 66.0
+    top = y + 30.0 + row * 70.0
     return left, top, width, height
 
 
@@ -205,6 +237,11 @@ def check_abstract(model, symbols=None):
     role_seen, ids, slot_seen = {}, set(), set()
     if not str(model.get("title") or "").strip():
         findings.append({"severity": "error", "code": "title_missing", "detail": "title is required"})
+    figure_type = model.get("figure_type", "graphical_abstract")
+    if figure_type not in FIGURE_TYPES:
+        findings.append({"severity": "error", "code": "figure_type",
+                         "detail": f"figure_type {figure_type!r} must be one of {FIGURE_TYPES}"})
+        figure_type = "graphical_abstract"
     thesis = model.get("visual_thesis")
     if thesis in (None, ""):
         findings.append({"severity": "warn", "code": "visual_thesis_missing",
@@ -246,10 +283,11 @@ def check_abstract(model, symbols=None):
                              "detail": f"panel {role} statement uses three lines; inspect legibility"})
         if not p.get("statement"):
             findings.append({"severity": "error", "code": "statement_missing", "detail": f"panel {role} has no statement"})
-    for role in ROLES:
-        if role not in role_seen:
-            findings.append({"severity": "error", "code": "required_panel_missing",
-                             "detail": f"the required panel '{role}' is missing"})
+    if figure_type == "graphical_abstract":
+        for role in ROLES:
+            if role not in role_seen:
+                findings.append({"severity": "error", "code": "required_panel_missing",
+                                 "detail": f"the required panel '{role}' is missing"})
     chart = model.get("chart")
     chart_series = chart.get("series", []) if isinstance(chart, dict) else []
     if chart and not isinstance(chart, dict):
@@ -270,12 +308,15 @@ def check_abstract(model, symbols=None):
         ids.add(eid)
         panel = e.get("panel")
         if panel not in ROLES:
-            findings.append({"severity": "error", "code": "entity_panel", "detail": f"entity {eid} has unknown panel {panel!r}"})
-            continue
+            if figure_type == "graphical_abstract" or panel is not None:
+                findings.append({"severity": "error", "code": "entity_panel", "detail": f"entity {eid} has unknown panel {panel!r}"})
+                continue
+            panel = "results"  # non-four-panel figures share one full-width canvas
         slot = e.get("slot")
-        if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot < (3 if panel == "results" and chart_series else 6):
+        slot_max = 12 if figure_type != "graphical_abstract" else (3 if panel == "results" and chart_series else 6)
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot < slot_max:
             findings.append({"severity": "error", "code": "entity_slot",
-                             "detail": f"entity {eid} slot={slot!r}; results with a chart only exposes slots 0,1,2"})
+                             "detail": f"entity {eid} slot={slot!r}; this figure exposes slots 0..{slot_max - 1}"})
         elif (panel, slot) in slot_seen:
             findings.append({"severity": "error", "code": "entity_slot_collision", "detail": f"{panel} slot {slot} contains two entities"})
         else:
@@ -288,6 +329,31 @@ def check_abstract(model, symbols=None):
         color = e.get("color")
         if color and not HEX_RE.fullmatch(str(color)):
             findings.append({"severity": "error", "code": "invalid_colour", "detail": f"entity {eid} colour must be #RRGGBB"})
+    entity_ids = {str(e.get("id")) for e in model.get("entities", []) if isinstance(e, dict)}
+    group_seen = set()
+    for g in model.get("groups", []):
+        if not isinstance(g, dict):
+            findings.append({"severity": "error", "code": "invalid_group", "detail": "each group must be an object"})
+            continue
+        gid = g.get("id")
+        if not gid or gid in group_seen:
+            findings.append({"severity": "error", "code": "group_id", "detail": f"missing/duplicate group id {gid!r}"})
+        group_seen.add(gid)
+        if g.get("kind") not in GROUP_KINDS:
+            findings.append({"severity": "error", "code": "group_kind",
+                             "detail": f"group {gid} kind {g.get('kind')!r} must be one of {GROUP_KINDS}"})
+        if not str(g.get("label") or "").strip():
+            findings.append({"severity": "error", "code": "group_label", "detail": f"group {gid} has no label"})
+        members = g.get("members")
+        if not isinstance(members, list) or not members:
+            findings.append({"severity": "error", "code": "group_members",
+                             "detail": f"group {gid} needs a non-empty members list of entity ids"})
+        else:
+            for mid in members:
+                if str(mid) not in entity_ids:
+                    findings.append({"severity": "error", "code": "group_member_unknown",
+                                     "detail": f"group {gid} member {mid!r} is not a known entity id"})
+        valid_evidence(findings, g, "group_no_evidence", f"group {gid} has no verbatim evidence quote")
     for r in model.get("relations", []):
         if not isinstance(r, dict):
             findings.append({"severity": "error", "code": "invalid_relation", "detail": "each relation must be an object"})
@@ -302,7 +368,7 @@ def check_abstract(model, symbols=None):
             findings.append({"severity": "error", "code": "dangling_endpoint", "detail": f"relation {rid} has a missing or duplicated entity endpoint"})
         else:
             by_id = {str(e.get("id")): e for e in model["entities"] if isinstance(e, dict)}
-            if by_id[r["from"]].get("panel") != by_id[r["to"]].get("panel"):
+            if figure_type == "graphical_abstract" and by_id[r["from"]].get("panel") != by_id[r["to"]].get("panel"):
                 findings.append({"severity": "error", "code": "cross_panel_edge",
                                  "detail": f"relation {rid} crosses panels; keep scientific semantics inside a source-backed panel"})
             if r["from"] == r["to"]:
@@ -311,12 +377,12 @@ def check_abstract(model, symbols=None):
             findings.append({"severity": "error", "code": "direction", "detail": f"relation {rid} direction {r.get('direction')!r} is invalid"})
         valid_evidence(findings, r, "relation_no_evidence", f"relation {rid} has no verbatim evidence quote")
     if isinstance(chart, dict):
-        if chart.get("panel") != "results":
+        if figure_type == "graphical_abstract" and chart.get("panel") != "results":
             findings.append({"severity": "error", "code": "chart_panel", "detail": "chart.panel must be 'results'"})
         encoding = chart.get("encoding", "bar")
         if encoding not in CHART_ENCODINGS:
             findings.append({"severity": "error", "code": "chart_encoding",
-                             "detail": f"chart.encoding {encoding!r} must be 'bar' or 'color_ramp'"})
+                             "detail": f"chart.encoding {encoding!r} must be one of bar, color_ramp, line, scatter"})
             encoding = "bar"  # keep validating the remaining fields with the safe default
         domain = chart.get("domain")
         if encoding == "bar":
@@ -332,7 +398,7 @@ def check_abstract(model, symbols=None):
                             and domain[0] < domain[1])
             if not valid_domain:
                 findings.append({"severity": "error", "code": "chart_domain",
-                                 "detail": "colour-ramp encoding needs a finite increasing domain"})
+                                 "detail": f"{encoding} encoding needs a finite increasing domain"})
         ramp = chart.get("ramp")
         ramp_ok = False
         if encoding == "color_ramp":
@@ -349,11 +415,13 @@ def check_abstract(model, symbols=None):
             findings.append({"severity": "error", "code": "chart_unit", "detail": "chart.unit is required; use the actual source unit"})
         if not FORMAT_RE.fullmatch(str(chart.get("value_format") or "")):
             findings.append({"severity": "error", "code": "value_format", "detail": "value_format must look like '{:.2f}' or '{:.3g}' (max 60 digits)"})
-        series_limit = 4 if encoding == "color_ramp" else 3
+        series_limit = 4 if encoding == "color_ramp" else (8 if encoding in ("line", "scatter") else 3)
         if len(chart_series) > series_limit:
             detail = ("at most four source-backed points fit the single-page colour ramp"
                       if encoding == "color_ramp" else
-                      "at most three source-backed series fit the single-page chart")
+                      ("at most eight source-backed points fit a single-page line/scatter chart"
+                       if encoding in ("line", "scatter") else
+                       "at most three source-backed series fit the single-page chart"))
             findings.append({"severity": "error", "code": "too_many_series", "detail": detail})
         series_seen = set()
         for index, s in enumerate(chart_series):
@@ -371,6 +439,9 @@ def check_abstract(model, symbols=None):
             if encoding == "bar":
                 if not HEX_RE.fullmatch(str(s.get("color") or "")):
                     findings.append({"severity": "error", "code": "series_colour", "detail": f"series {sid} needs a fixed #RRGGBB colour used by both bar and legend"})
+            elif encoding in ("line", "scatter"):
+                if not HEX_RE.fullmatch(str(s.get("color") or "")):
+                    findings.append({"severity": "error", "code": "series_colour", "detail": f"series {sid} needs a fixed #RRGGBB colour used by both the mark and legend"})
             else:
                 declared = s.get("color")
                 if declared:

@@ -10,13 +10,13 @@
 
 `editable-graphical-abstract` 是一条「模型 → 渲染 → 回读 → 交付物审计」的流水线，`model.json` 是唯一主源。
 
-- **四面板固定语义**：`problem / method / results / conclusion` 各一，阅读顺序 A→D，与 JSON 排列顺序无关。每个面板有一句提炼与支持它的逐字引文加定位。
+- **图型判定 + 四面板固定语义**：顶层 `figure_type` 取 `graphical_abstract`（缺省）／`mechanism`／`schematic`／`flowchart`／`chart`，由案例 task 判定，不把机制图/流程图/数据图表硬套四面板；`graphical_abstract` 时 `problem / method / results / conclusion` 各一，阅读顺序 A→D，与 JSON 排列顺序无关，每个面板有一句提炼与支持它的逐字引文加定位。机制/示意/流程图在整幅画布按 slot 排布实体关系，图表图型只画 chart。
 - **实体与关系**：实体带 `kind`/`bio_class`/可选 `authoritative_id`；关系声明 `from`/`to`（编码语义而非画布方向）、类型、`direction`、`direct`，无引文的关系不成立；未知方向画虚线加问号，不靠合理性补齐。
 - **数值编码**：`chart` 含 `unit`、`domain`、`value_format`，每个系列有 `value` 与自己的来源；条长按零基线线性映射，未报告的数值保持 `null` 而不是按 0 绘制。
 - **渲染**：`make_abstract.py` 生成分层、命名、带 `data-*` 元数据的 SVG；图例由实际使用的通道生成；比例尺只在源给出真实尺度时声明（`scale_bar`），不按美观自拟。
-- **回读**：`verify_abstract.py` 逐项核对面板角色、陈述与引文、实体文本与位置、关系类型与箭头端侧、虚线约定、图例样式，以及条形的 x、width、零基线、显示值、单位与线性映射；颜色与数值不一致直接失败。
+- **回读**：`verify_abstract.py` 逐项核对面板角色、陈述与引文、实体文本与位置、关系类型与箭头端侧、虚线约定、图例样式，条形的 x、width、零基线、显示值、单位与线性映射，以及折线／散点的位置、显示值、单位与来源；颜色与数值不一致直接失败。
 - **选型理由**：`visual_thesis` 用一句话写明"为什么这种版式能支撑结论"，写入 SVG 根节点元数据并进清单；缺这一句只交四面板，读者无从判断图是为结论设计的。
-- **数值编码两种形态**：条形（共享零基线、线性长度）与连续色阶（`encoding: "color_ramp"`，色带端点刻度按 domain，每点位置与填色都由数值决定，填色偏离插值超过 3/255 即失败）。
+- **数值编码四种形态**：条形（共享零基线、线性长度）、折线（`encoding: "line"`，有序点连成一条折线）、散点（`encoding: "scatter"`，点不连线）与连续色阶（`encoding: "color_ramp"`，色带端点刻度按 domain，每点位置与填色都由数值决定，填色偏离插值超过 3/255 即失败）。生物来源（如 figure03）用 `kind` 里的 `protein/gene/receptor/complex/small_molecule/compartment/tissue` 与 `symbols.json` 已有的 `activates/inhibits/binds/modifies/transports` 表达通路，不把机制当作因果抽象图标。
 - **一次调用完成收尾**：`build.py` 把渲染、回读、导出、交付物审计、清单和契约核对串成一次调用；回读不过立即停止，不导出坏图。每案例只需两次脚本调用（材料索引＋构建），入口统一为 `abstract.py`，预算花在内容上而不是往返上。
 - **失败可交代**：状态四值（`completed`／`partial`／`unable`／`failed`）；材料不足时该面板画成斜纹缺口并写明缺什么，图照常出齐；模型有错时不出图但写出带检查项的 `result.json`；待人工决定项逐条进 `review_queue`。
 - **交付物审计**：`verify_deliverable.py` 检查画布、PNG 长宽比与 DPI 元数据、PDF 单页与页框比例、PDF 字体流是否嵌入、图例与单位是否在页面上、比例尺是否真的画出、数值标签是否独立于颜色；并对灰度打印与红色盲/绿色盲做近似模拟，把"两色在灰度或二色觉下过近"作为风险写进不确定性。

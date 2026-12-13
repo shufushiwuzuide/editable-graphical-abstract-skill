@@ -1,6 +1,6 @@
 ---
 name: editable-graphical-abstract
-description: Build or faithfully edit a single-page scientific graphical abstract from actual source materials. Four panels (question, method, core results, conclusion), evidence-bound entities and relations, bar or continuous colour-ramp encodings with units and legends, a stated figure-choice argument, optional scale bar, deterministic layered SVG, independent read-back, PNG/PDF export with font and resolution checks, and a manifest with sources, versions and confirmations. Use when an Agent must make a graphical abstract, visual summary or editable figure.
+description: Build or faithfully edit a single-page scientific graphical abstract from actual source materials. Four panels (question, method, core results, conclusion), evidence-bound entities and relations, bar, line, scatter or continuous colour-ramp encodings with units and legends, biological pathway kinds and relations for mechanism figures, a stated figure-choice argument, optional scale bar, deterministic layered SVG, independent read-back, PNG/PDF export with font and resolution checks, and a manifest with sources, versions and confirmations. Use when an Agent must make a graphical abstract, visual summary or editable figure.
 ---
 
 # 可编辑科研图形摘要
@@ -40,16 +40,19 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 
 | 字段 | 要求 |
 |---|---|
-| `panels` | 四种角色各一，阅读顺序 A→D；每面板一句 `statement` 加逐字 `evidence.quote` 与 `locator` |
-| `entities` | `id`、`panel`、`label`、`kind`；可选 `bio_class`、`authoritative_id`、`compartment`；缺引文会警告 |
+| `figure_type` | `graphical_abstract`（缺省）／`mechanism`／`schematic`／`flowchart`／`chart`；由案例 task 判定图型，不把机制图/流程图/数据图表硬套四面板 |
+| `panels` | `graphical_abstract` 时四角色各一，阅读顺序 A→D；每面板一句 `statement` 加逐字 `evidence.quote` 与 `locator`；其他图型可空 |
+| `entities` | `id`、`label`、`kind`；`graphical_abstract` 需 `panel`，其他图型按 `slot` 排布在整幅画布；可选 `bio_class`、`authoritative_id`、`compartment`；缺引文会警告 |
 | `relations` | `from`／`to`（编码语义而非画面方向）、`type`（用 `symbols.json` 已有类型）、`direction`、`direct`、`evidence`；不跨面板、不自环 |
-| `chart` | `unit`、`domain`、`value_format`、`series[]`（每点自带 `value` 与来源）；`encoding` 取 `bar` 或 `color_ramp` |
+| `groups` | 可选区室/膜分组：`{id, label, kind: compartment/membrane, members: [实体id], evidence}`；渲染为包住成员的虚线框，回读核对成员在框内 |
+| `chart` | `unit`、`domain`、`value_format`、`series[]`（每点自带 `value` 与来源）；`encoding` 取 `bar`／`color_ramp`／`line`／`scatter` |
 | `visual_thesis` | 一句话：为什么这种版式能支撑结论（≤240 字），写入 SVG 根节点并回读 |
 | `scale_bar` | 仅在源给出真实尺度时声明，如 `{"label": "2 µm", "length_units": 90}` |
 | `uncertainties` | 材料冲突、定位失败、模板不适用，逐条写明 |
 | `ambiguities` | 源允许多种读法时逐条记 `{id, claim, reason, needs}`，进 `review_queue` 与 `gap_categories.ambiguity`，不自行选定一种 |
 
 - 条形长度按零基线线性映射；未报告的数值写 `null` 并给理由，不按 0 画。
+- 折线／散点用 `encoding:"line"`／`"scatter"`：每点按数值线性落到 domain 内的位置（而非长度），`line` 用一条折线串起各点、`scatter` 不连线；domain 不强制含 0，未含 0 时省略零轴。生物来源（如 figure03 通路/机制）的实体用 `kind` 里的 `protein/gene/receptor/complex/small_molecule/compartment/tissue`，关系用 `symbols.json` 已有的 `activates/inhibits/binds/modifies/transports`，不把机制当作因果抽象图标。
 - 某面板所需材料确实不存在时，标 `"status": "not_supported"` 并写 `note`：四面板照常出齐，该面板显示为斜纹缺口框，回读核对标记与说明，`result.json` 记 `partial`，缺口进 `gap_categories.missing_material`。材料不足不等于交付缺件。
 - 模型本身有错（数字无来源、面板缺证据、数值越界）则停在导出前，但仍写出带说明的 `result.json`：失败环节、具体检查项、缺口归类，产物列表为空。错误模型不出图，每个案例都要有可评的记录。
 - **页面上每个数字都必须能追到来源**：回读逐个核对面板陈述、实体与关系标签里的数字，凡不在某条引文或图表数值中出现的即失败；源里只有"≈2""about 2"的，不得画成精确的 2。
@@ -63,14 +66,15 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 
 | 环节 | 判据 |
 |---|---|
-| 四面板 | `problem`／`method`／`results`／`conclusion` 各一，各有提炼句与逐字引文，文本出现在页面上 |
+| 图型判定 | 按案例 task 读 `figure_type`；`graphical_abstract` 四面板各一（各有提炼句与逐字引文），机制/示意/流程/图表图型在整幅画布排布实体关系或图表，不虚构四面板 |
 | 实体与关系 | 文本、位置、科学标识、类型、方向、箭头端侧、虚线约定与模型一致；无悬空、跨面板、自环 |
 | 图例 | 样式与实际使用的通道一致，单位上页 |
 | 条形 | x、宽度、零基线、显示值、单位与线性映射逐一对应 |
+| 折线／散点 | 每点位置按数值线性落入 domain，显示值、单位、来源与模型一致；`line` 折线串起各点、`scatter` 不连线 |
 | 色阶 | 色带端点、标记位置、填色、刻度与单位对应；填色偏离插值超 3/255 即失败 |
 | 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；查不到来源即失败 |
 | 数值精度 | 源只给近似值时，条值不得当作精确值；命中即警告 |
-| 画布与导出 | 宽高为正；PNG 长宽比一致且 DPI 真实写入；PDF 可解析、单页、比例一致；字体有 `/FontFile*` 或为 Type3/`CharProcs`，否则记警告 |
+| 画布与导出 | 宽高为正；所有几何元素坐标落在 1200×800 画布内（越界即失败）；PNG 长宽比一致且 DPI 真实写入；PDF 可解析、单页、比例一致；字体有 `/FontFile*` 或为 Type3/`CharProcs`，否则记警告 |
 | 比例尺与可读性 | 声明 `scale_bar` 时必须画出；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
 
 只有让交付物不可用的问题才判失败：文件缺失、画布非法、PDF 打不开或页数不对、长宽比失衡、回读

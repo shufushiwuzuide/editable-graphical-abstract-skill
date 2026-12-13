@@ -4,10 +4,23 @@
 再编造一个事后模型。科学判断由 Agent 对照实际材料完成；这里定义的次坐标/槽位只是明确
 的版式选择，不是材料提供的实验事实。
 
+## 图型（`figure_type`）
+
+顶层 `figure_type` 决定版面，取 `graphical_abstract`（缺省）／`mechanism`／`schematic`／
+`flowchart`／`chart`。由案例 task 判定，不能把机制图/流程图/数据图表硬套四面板。
+
+- `graphical_abstract`：四面板（见下），实体归属面板，chart 在 results 面板内。
+- `mechanism`／`schematic`／`flowchart`：实体关系图，在整幅画布按 `slot`（0–11，4 列×3 行）排布，
+  `panels` 可为空，实体不要求 `panel`；关系在同一画布内，不跨面板。
+- `chart`：数据图表为主，`entities`／`relations`／`panels` 可为空，只画 `chart`。
+
+非四面板图型同样要求逐字 `evidence`、数字溯源和可编辑导出，只是不再虚构问题/方法/
+结论三格。某图型的材料不完整时仍写 `partial` 并在 `gap_categories` 记限制。
+
 ## 四面板
 
-顶层包含 `title`、`panels`、`entities`、`relations`，可选 `chart`、`uncertainties` 和
-`physical_width_mm`。基础单页为 1200×800 SVG 单位。若任务仅给物理宽度，使用
+顶层包含 `title`、`figure_type`、`panels`、`entities`、`relations`，可选 `chart`、
+`uncertainties` 和 `physical_width_mm`。基础单页为 1200×800 SVG 单位。若任务仅给物理宽度，使用
 `physical_width_mm`，高度保持画布长宽比；不得按错误目标尺寸拉伸单页。
 
 `panels` 必须各含一个以下角色，且不能重复：
@@ -45,7 +58,7 @@
 | `panel` | `problem`、`method`、`results`、`conclusion` 之一 |
 | `slot` | 普通面板 0–5，先按 3 列×2 行定位；有 chart 的结果面板只允许 0–2 |
 | `label` | 忠实缩短的实体名、对象或条件；不用任意同义词替换科学含义 |
-| `kind` | `object/material/molecule/cell/sample/method/process/result/conclusion/decision/other` |
+| `kind` | `object/material/molecule/cell/sample/method/process/result/conclusion/decision/other`；生物来源另加 `protein/gene/receptor/complex/small_molecule/compartment/tissue` |
 | `type` | 源中更具体的说明（可选数据属性） |
 | `bio_class` | 可选：`gene/protein/cell/material/...`；不将基因与蛋白混同 |
 | `authoritative_id` | 可选：真实源支持的 accession/id；没有就不补 |
@@ -55,6 +68,29 @@
 
 当前模板是实体关系摘要，不是 CAD、三维细胞结构或显微图像重建。若任务要求真实显微图、
 复杂膜拓扑或完整全精细通路，此模板只能完成其中受支持的部分，其余应记为限制。
+
+## 区室分组（`groups`）
+
+生物机制图里实体常归属某个空间区室（细胞膜、胞质、胞核、胞外）。用顶层 `groups` 表达，
+渲染为包住成员的虚线框加区室标签，回读核对每个成员都落在框内。
+
+```json
+"groups": [
+  {"id":"membrane", "label":"Plasma membrane", "kind":"membrane",
+   "members":["REC"], "evidence":{"quote":"...","locator":"fig 3","source":"paper.pdf"}}
+]
+```
+
+| field | meaning |
+|---|---|
+| `id` | 唯一组 id |
+| `label` | 区室名，忠实于源；不用任意同义词 |
+| `kind` | `compartment`（区室）或 `membrane`（膜） |
+| `members` | 非空实体 id 列表，必须是 `entities` 里已有的 id |
+| `evidence` | 逐字引文；区室归属也须能追到源 |
+
+区室只是二维平面里的空间归属标注，不是膜几何重建；实体可同时带 `compartment` 文本字段
+与 `groups` 归属，两者都保留在 SVG 元数据里供回读。
 
 ## 关系
 
@@ -97,6 +133,18 @@
 条的长度为实际值与 0 基线经共同线性尺度的距离；非线性、概率、对数或按组单独缩放不是
 本模板所表达的内容。`unit` 非空且必须与源一致。测量数据不足时 `chart:null`，
 结果面板仍只表达可靠定性结果，不生成任意长度或颜色的假数据条。
+
+## 折线／散点编码（多观测值的位置映射）
+
+`chart.encoding` 取 `"line"` 或 `"scatter"` 时，每个 series 的数值不再编码为条形长度，而是
+编码为点在 domain 内的线性位置（x 位置 = (value−min)/(max−min) 映射到绘图区，y 为该点
+在 series 顺序中的行）。`line` 用一条折线按 series 顺序串起各点，适合表达一组有序观测的
+趋势；`scatter` 不连线，适合表达彼此独立的多观测值。
+
+- `domain` 只需有限递增区间，**不要求包含 0**；不含 0 时省略零轴。
+- 每个 series 必须有固定 `#RRGGBB` 颜色和独立数值引文；折线／散点最多容纳 8 个点。
+- 每点位置与 `chart_geometry` 的 value_x 一致，回读以 `data_position` 核对（容差 0.011）。
+- 折线只是把有序点串起来，不暗示相邻点之间存在源里未给出的插值；分类色不得充当数值色阶。
 
 ## 色阶编码（连续变量）
 

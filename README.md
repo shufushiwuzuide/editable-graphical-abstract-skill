@@ -1,7 +1,6 @@
 # editable-graphical-abstract
 
-一个面向真实科研材料的图形摘要 Agent Skill：从研究问题、方法、核心结果与结论建立
-四面板模型，稳定生成可编辑 SVG，独立检查方向、数据、图例及版式，再真实导出 PNG/PDF。
+一个面向真实科研材料的图形摘要 Agent Skill：按案例 task 判定图型（四面板图形摘要、生物机制图、示意图、流程图、数据图表），从研究问题、方法、核心结果与结论建立模型，稳定生成可编辑 SVG，独立检查方向、数据、图例及版式，再真实导出 PNG/PDF。
 
 公开仓库：<https://github.com/shufushiwuzuide/editable-graphical-abstract-skill>
 
@@ -67,7 +66,7 @@ CairoSVG/浏览器，使用 matplotlib/PIL 作受控降级；CJK 字体与实际
 | `scripts/build.py` | 全流程编排：渲染 → 回读 → 导出 → 审计 → 清单 → 契约与覆盖率 |
 | `scripts/abstract_lib.py` | schema、面板布局、画前校验、源-数值共享定义 |
 | `scripts/abstract_geometry.py` | 实体矩形和关系箭头几何 |
-| `scripts/make_abstract.py` | 稳定四面板 SVG、数据条形图/连续色阶及共享图例 |
+| `scripts/make_abstract.py` | 按图型稳定渲染 SVG：四面板、机制/示意/流程图整幅排布、条形/折线/散点/色阶及共享图例 |
 | `scripts/verify_abstract.py` | 非生成器复述式 SVG 回读、关系、源数值与数字溯源核验 |
 | `scripts/verify_deliverable.py` | 画布、PNG 长宽比与 DPI、PDF 页数与比例、字体流、图例单位、灰度与色觉 |
 | `scripts/make_manifest.py` | 产物角色/sha256、输入版本指纹、来源、检查三态、人工确认 |
@@ -95,7 +94,7 @@ python "$SKILL/abstract.py" build --model examples/abstract-demo/model.json \
 
 由显式标注为 synthetic 的夹具验证：渲染、回读、导出、审计、清单、契约六段全 0；
 故意缩短实际条宽、移动色阶标记或写一个无来源数字时回读失败（预期错误检测）；
-相同输入两次渲染哈希一致；条形与色阶两种 encoding 都走这条链。
+相同输入两次渲染哈希一致；条形、折线、散点与色阶四种 encoding 都走这条链。
 
 ## 适用边界
 

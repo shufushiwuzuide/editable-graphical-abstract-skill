@@ -12,7 +12,7 @@ from pathlib import Path
 
 from abstract_lib import (
     ROLES, ROLE_INFO, PANEL_BOXES, TRACK_X_OFFSET, TRACK_W, GENERATOR,
-    RAMP_X_OFFSET, RAMP_W, RAMP_STRIP_H,
+    CANVAS_W, CANVAS_H, FIGURE_TYPES, RAMP_X_OFFSET, RAMP_W, RAMP_STRIP_H,
     chart_geometry, chart_row_y, entity_box, load_abstract, load_symbols,
     ramp_colour, ramp_cx, report, value_text, wrap_entity, wrap_statement,
 )
@@ -32,7 +32,7 @@ def txt(el, size):
 
 def index_svg(path):
     root = ET.parse(path).getroot()
-    nodes, edges, panels, series, legends = {}, {}, {}, {}, {}
+    nodes, edges, panels, series, legends, groups = {}, {}, {}, {}, {}, {}
     ramp = {"strip": None, "markers": {}, "ticks": [], "gradients": {}}
     for el in root.iter():
         if not isinstance(el.tag, str):
@@ -84,6 +84,7 @@ def index_svg(path):
             }
         if el.get("data-series-id"):
             bar = next((c for c in children if tag(c) == "rect" and c.get("data-role") == "data-bar"), None)
+            point = next((c for c in children if tag(c) == "circle" and c.get("data-role") in ("line-point", "scatter-point")), None)
             texts = [c.text or "" for c in children if tag(c) == "text" and c.get("data-role") == "series-value"]
             if bar is not None:
                 series[el.get("data-series-id")] = {
@@ -94,11 +95,21 @@ def index_svg(path):
                     "zero_x": float(bar.get("data-zero-x")),
                     "rendered_value": texts[0] if texts else "",
                 }
+            elif point is not None:
+                series[el.get("data-series-id")] = {
+                    "value": el.get("data-value"), "color": el.get("data-color"),
+                    "label": el.get("data-label"), "quote": el.get("data-evidence-quote"),
+                    "point_x": float(point.get("data-x")),
+                    "point_cx": float(point.get("cx")),
+                    "rendered_value": texts[0] if texts else "",
+                }
         if el.get("data-legend-series-id"):
             rect = next((c for c in children if tag(c) == "rect"), None)
+            circle = next((c for c in children if tag(c) == "circle"), None)
             legends[el.get("data-legend-series-id")] = {
                 "label": el.get("data-legend-label"), "color": el.get("data-legend-color"),
-                "fill": rect.get("fill") if rect is not None else None,
+                "fill": (rect.get("fill") if rect is not None else
+                         (circle.get("fill") if circle is not None else None)),
             }
         if el.get("data-role") == "ramp-strip":
             ramp["strip"] = {k: el.get(k) for k in ("data-from", "data-to", "x", "y", "width", "height", "fill")}
@@ -125,8 +136,17 @@ def index_svg(path):
                 "rendered_value": texts.get("ramp-value", ""),
                 "quote": el.get("data-evidence-quote"),
             }
+        if el.get("data-group-id"):
+            rect = next((c for c in children if tag(c) == "rect" and c.get("data-role") == "compartment-group"), None)
+            label = next((c.text or "" for c in children if tag(c) == "text" and c.get("data-role") == "group-label"), "")
+            groups[el.get("data-group-id")] = {
+                "kind": el.get("data-kind"), "label": label,
+                "quote": el.get("data-evidence-quote"),
+                "rect": (float(rect.get("x")), float(rect.get("y")),
+                         float(rect.get("width")), float(rect.get("height"))) if rect is not None else None,
+            }
     title = next((el for el in root.iter() if tag(el) == "text" and el.get("data-chart-title") == "true"), None)
-    return root, nodes, edges, panels, series, legends, title.text if title is not None else "", ramp
+    return root, nodes, edges, panels, series, legends, groups, title.text if title is not None else "", ramp
 
 
 def _numbers(text):
@@ -198,7 +218,7 @@ def verify(model, path, symbols):
                        "detail": detail})
 
     try:
-        root, nodes, edges, panels, series, legends, title, ramp = index_svg(path)
+        root, nodes, edges, panels, series, legends, groups, title, ramp = index_svg(path)
     except (OSError, ET.ParseError, TypeError, ValueError) as exc:
         return {"status": "fail", "checks": [{"check": "readable_svg", "target": str(path),
                 "status": "fail", "detail": f"cannot parse SVG: {exc}"}], "fail_count": 1, "warn_count": 0}
@@ -215,7 +235,11 @@ def verify(model, path, symbols):
     else:
         row("visual_thesis", "root metadata", True,
             "not declared in the model; figure choice stays unstated")
-    row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
+    figure_type = model.get("figure_type", "graphical_abstract")
+    if figure_type == "graphical_abstract":
+        row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
+    else:
+        row("figure_type", figure_type, figure_type in FIGURE_TYPES, f"non-four-panel figure type {figure_type}")
     verify_numeric_provenance(root, model, row)
     for panel in sorted(model["panels"], key=lambda p: ROLES.index(p["role"])):
         role = panel["role"]
@@ -251,10 +275,11 @@ def verify(model, path, symbols):
         n = nodes[eid]
         ok = n["label"] == entity["label"] and n["texts"] == wrap_entity(entity)
         row("entity_coverage", eid, ok, f"data-label={n['label']!r}; text={n['texts']!r}")
+        expected_panel = entity.get("panel") or ("results" if figure_type != "graphical_abstract" else entity["panel"])
         row("entity_location", eid,
-            n["panel"] == entity["panel"] and n["slot"] == str(entity["slot"]) and
+            n["panel"] == expected_panel and n["slot"] == str(entity["slot"]) and
             all(abs(a - b) < 0.011 for a, b in zip(
-                (n["box"].x, n["box"].y, n["box"].w, n["box"].h), entity_box(entity))),
+                (n["box"].x, n["box"].y, n["box"].w, n["box"].h), entity_box(entity, figure_type))),
             "panel slot and computed rectangle match")
         row("entity_evidence", eid, n["evidence_quote"] == entity.get("evidence", {}).get("quote"),
             "element source quote retained")
@@ -313,6 +338,30 @@ def verify(model, path, symbols):
                          and bool(sample.get("stroke-dasharray")) == (spec.get("line") == "dashed"))
             row("legend_style", rid, sample_ok, "legend stroke, dash and marker match the shared relation type")
 
+    row("group_count", "groups", len(groups) == len(model.get("groups", [])),
+        f"model={len(model.get('groups', []))} svg={len(groups)}")
+    for g in model.get("groups", []):
+        gid = g["id"]
+        if gid not in groups:
+            row("group_coverage", gid, False, "compartment group missing from read-back")
+            continue
+        got = groups[gid]
+        ok = (got["kind"] == g.get("kind") and got["label"] == g.get("label")
+              and got["quote"] == g.get("evidence", {}).get("quote"))
+        row("group_coverage", gid, ok, f"kind={got['kind']!r} label={got['label']!r}")
+        rect = got["rect"]
+        if rect is None:
+            row("group_geometry", gid, False, "compartment rectangle missing")
+        else:
+            gx, gy, gw, gh = rect
+            inside = all(
+                mid in nodes and
+                nodes[mid]["box"].x >= gx - 0.011 and nodes[mid]["box"].y >= gy - 0.011 and
+                nodes[mid]["box"].x + nodes[mid]["box"].w <= gx + gw + 0.011 and
+                nodes[mid]["box"].y + nodes[mid]["box"].h <= gy + gh + 0.011
+                for mid in g.get("members", []))
+            row("group_geometry", gid, inside, "all member entities lie inside the compartment rectangle")
+
     chart = model.get("chart")
     if chart:
         encoding = chart.get("encoding", "bar")
@@ -329,6 +378,15 @@ def verify(model, path, symbols):
                        and norm_hex(chart_el.get("data-ramp-to")) == norm_hex(ramp_spec.get("to")))
             row("chart_scale_definition", chart["id"], spec_ok,
                 "unit, domain, linear transform and ramp from/to are preserved")
+        elif encoding in ("line", "scatter"):
+            spec_ok = (chart_el is not None
+                       and chart_el.get("data-unit") == chart["unit"]
+                       and is_number_like(chart_el.get("data-domain-min"), chart["domain"][0])
+                       and is_number_like(chart_el.get("data-domain-max"), chart["domain"][1])
+                       and chart_el.get("data-transform") == "linear"
+                       and chart_el.get("data-encoding") == encoding)
+            row("chart_scale_definition", chart["id"], spec_ok,
+                f"unit, domain and linear transform are preserved for {encoding}")
         else:
             spec_ok = (chart_el is not None
                        and chart_el.get("data-unit") == chart["unit"]
@@ -347,29 +405,35 @@ def verify(model, path, symbols):
             for s in chart["series"]:
                 sid = s["id"]
                 if sid not in series:
-                    row("data_series", sid, False, "series bar is missing")
+                    row("data_series", sid, False, "series mark is missing")
                     continue
                 got = series[sid]
-                bx, bw, zero_x, _ = chart_geometry(s, chart["domain"])
-                expected_x = expected_panel_x + bx
+                bx, bw, zero_x, value_x = chart_geometry(s, chart["domain"])
                 row("data_value", sid, is_number_like(got["value"], s["value"]), f"SVG value={got['value']}, source model={s['value']}")
                 row("data_label", sid,
                     got["rendered_value"] == value_text(s["value"], chart["value_format"]),
                     f"display={got['rendered_value']!r}")
-                row("data_length", sid,
-                    abs(got["bar_x"] - expected_x) < 0.011 and abs(got["bar_width"] - bw) < 0.011
-                    and abs(got["rect_width"] - bw) < 0.011
-                    and abs(got["zero_x"] - zero_x) < 0.011,
-                    f"local bar x={got['bar_x']:.3f}, width={got['bar_width']:.3f}; expected {bx:.3f}, {bw:.3f}; zero={zero_x:.3f}")
-                row("data_zero_baseline", sid,
-                    abs((expected_panel_x + zero_x) - (expected_panel_x + TRACK_X_OFFSET + TRACK_W * (0 - chart["domain"][0]) / (chart["domain"][1] - chart["domain"][0]))) < 0.002,
-                    "zero baseline belongs to declared numeric domain")
                 row("data_evidence", sid, got["quote"] == s.get("evidence", {}).get("quote"), "series point quote matches source model")
+                if encoding in ("line", "scatter"):
+                    expected_x = expected_panel_x + value_x
+                    row("data_position", sid,
+                        abs(got["point_x"] - expected_x) < 0.011 and abs(got["point_cx"] - expected_x) < 0.011,
+                        f"point x={got['point_x']:.3f}; expected value-position {expected_x:.3f}")
+                else:
+                    expected_x = expected_panel_x + bx
+                    row("data_length", sid,
+                        abs(got["bar_x"] - expected_x) < 0.011 and abs(got["bar_width"] - bw) < 0.011
+                        and abs(got["rect_width"] - bw) < 0.011
+                        and abs(got["zero_x"] - zero_x) < 0.011,
+                        f"local bar x={got['bar_x']:.3f}, width={got['bar_width']:.3f}; expected {bx:.3f}, {bw:.3f}; zero={zero_x:.3f}")
+                    row("data_zero_baseline", sid,
+                        abs((expected_panel_x + zero_x) - (expected_panel_x + TRACK_X_OFFSET + TRACK_W * (0 - chart["domain"][0]) / (chart["domain"][1] - chart["domain"][0]))) < 0.002,
+                        "zero baseline belongs to declared numeric domain")
                 if sid in legends:
                     legend = legends[sid]
                     row("data_legend", sid,
                         got["color"] == s["color"] and legend["color"] == s["color"] and legend["fill"] == s["color"],
-                        "bar, legend swatch and legend data attribute use identical source-series colour")
+                        "mark, legend swatch and legend data attribute use identical source-series colour")
                 else:
                     row("data_legend", sid, False, "series legend missing")
                 expected_legend_label = s["label"]
@@ -377,6 +441,25 @@ def verify(model, path, symbols):
                     row("legend_label", sid, legends[sid]["label"] == expected_legend_label, legends[sid]["label"])
     else:
         row("numeric_omission", "chart", not series, "without a source-backed chart there are no fabricated data bars")
+    overflow = []
+    for el in root.iter():
+        if not isinstance(el.tag, str) or tag(el) not in ("rect", "circle", "line", "polyline"):
+            continue
+        try:
+            coords = []
+            for key in ("x", "y", "width", "height", "cx", "cy", "x1", "y1", "x2", "y2"):
+                if el.get(key) is not None:
+                    coords.append(float(el.get(key)))
+            if "points" in el.attrib:
+                coords += [float(v) for v in el.get("points").replace(",", " ").split()]
+        except (TypeError, ValueError):
+            continue
+        if not coords:
+            continue
+        if min(coords) < -0.011 or max(coords) > max(CANVAS_W, CANVAS_H) + 0.011:
+            overflow.append(el.get("id") or el.get("data-role") or tag(el))
+    row("canvas_overflow", "geometry", not overflow,
+        f"elements outside the {CANVAS_W:.0f}x{CANVAS_H:.0f} canvas: {overflow[:6]}")
     fails = sum(c["status"] == "fail" for c in checks)
     warns = sum(c["status"] == "warn" for c in checks)
     return {"status": "pass" if fails == 0 else "fail",
