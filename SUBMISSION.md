@@ -10,7 +10,7 @@
 
 `editable-graphical-abstract` 是一条「模型 → 渲染 → 回读 → 交付物审计」的流水线，`model.json` 是唯一主源。
 
-- **图型判定 + 四面板固定语义**：顶层 `figure_type` 取 `graphical_abstract`（缺省）／`mechanism`／`schematic`／`flowchart`／`chart`，由案例 task 判定，不把机制图/流程图/数据图表硬套四面板；`graphical_abstract` 时 `problem / method / results / conclusion` 各一，阅读顺序 A→D，与 JSON 排列顺序无关，每个面板有一句提炼与支持它的逐字引文加定位。机制/示意/流程图在整幅画布按 slot 排布实体关系，图表图型只画 chart。
+- **四要素骨架 + 指定图型 + 科学判断**：`problem / method / results / conclusion` 四面板各一，阅读顺序 A→D，与 JSON 排列顺序无关，每个面板有一句提炼与支持它的逐字引文加定位。顶层 `figure_type` 标记结果面板的图型（`graphical_abstract`／`mechanism`／`schematic`／`flowchart`／`chart`），从案例 task 识别，四要素框架始终保留。建模前按提炼流程做科学判断：读实际材料 → 识别指定图型 → 提炼四要素 → 实体用源里正式名 → 关系方向=因果方向 → 数据通道按类型选 → 图面约束（画布/顺序/比例尺/字号/条件标签）→ 主观判断写参考答案、来源定位、可接受范围与不确定性。
 - **实体与关系**：实体带 `kind`/`bio_class`/可选 `authoritative_id`；关系声明 `from`/`to`（编码语义而非画布方向）、类型、`direction`、`direct`，无引文的关系不成立；未知方向画虚线加问号，不靠合理性补齐。
 - **数值编码**：`chart` 含 `unit`、`domain`、`value_format`，每个系列有 `value` 与自己的来源；条长按零基线线性映射，未报告的数值保持 `null` 而不是按 0 绘制。
 - **渲染**：`make_abstract.py` 生成分层、命名、带 `data-*` 元数据的 SVG；图例由实际使用的通道生成；比例尺只在源给出真实尺度时声明（`scale_bar`），不按美观自拟。

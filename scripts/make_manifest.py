@@ -163,6 +163,31 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
     elif model_path:
         model_missing = True
 
+    data_mapping = []
+    chart = (model or {}).get("chart")
+    if isinstance(chart, dict) and chart.get("series"):
+        encoding = chart.get("encoding", "bar")
+        domain = chart.get("domain")
+        unit = chart.get("unit")
+        mapping_text = {
+            "bar": "value -> bar length (linear, zero baseline)",
+            "area": "value -> disc area (r = Rmax * sqrt(value / domain_max))",
+            "color_ramp": "value -> interpolated fill colour across ramp.from/ramp.to",
+            "line": "value -> point position on the domain axis (one joined polyline)",
+            "scatter": "value -> point position on the domain axis (unjoined)",
+        }.get(encoding, encoding)
+        for s in chart["series"]:
+            data_mapping.append({
+                "series_id": s.get("id"),
+                "label": s.get("label"),
+                "value": s.get("value"),
+                "unit": unit,
+                "encoding": encoding,
+                "domain": domain,
+                "color": s.get("color"),
+                "mapping": mapping_text,
+            })
+
     checks = []
     seen_checks = set()
     for name in ("verify.json", "deliverable.json"):
@@ -234,6 +259,7 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
         },
         "sources": sources,
         "source_count": len(sources),
+        "data_mapping": data_mapping,
         "input_files": input_files,
         "input_count": len(input_files),
         "confirmations": load_confirmations(confirm_path),

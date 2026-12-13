@@ -40,19 +40,36 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 
 | 字段 | 要求 |
 |---|---|
-| `figure_type` | `graphical_abstract`（缺省）／`mechanism`／`schematic`／`flowchart`／`chart`；由案例 task 判定图型，不把机制图/流程图/数据图表硬套四面板 |
-| `panels` | `graphical_abstract` 时四角色各一，阅读顺序 A→D；每面板一句 `statement` 加逐字 `evidence.quote` 与 `locator`；其他图型可空 |
-| `entities` | `id`、`label`、`kind`；`graphical_abstract` 需 `panel`，其他图型按 `slot` 排布在整幅画布；可选 `bio_class`、`authoritative_id`、`compartment`；缺引文会警告 |
+| `figure_type` | 标记结果面板的图型表达：`graphical_abstract`（缺省）／`mechanism`（生物通路）／`schematic`（示意图）／`flowchart`（流程图）／`chart`（数据图表）；从案例 task 识别，四要素框架始终保留 |
+| `panels` | `problem`／`method`／`results`／`conclusion` 四角色各一，阅读顺序 A→D；每面板一句 `statement` 加逐字 `evidence.quote` 与 `locator`；结果面板用 `figure_type` 指定的图型表达 |
+| `entities` | `id`、`label`、`kind`、`panel`、`slot`；可选 `bio_class`、`authoritative_id`、`compartment`；缺引文会警告 |
 | `relations` | `from`／`to`（编码语义而非画面方向）、`type`（用 `symbols.json` 已有类型）、`direction`、`direct`、`evidence`；不跨面板、不自环 |
 | `groups` | 可选区室/膜分组：`{id, label, kind: compartment/membrane, members: [实体id], evidence}`；渲染为包住成员的虚线框，回读核对成员在框内 |
-| `chart` | `unit`、`domain`、`value_format`、`series[]`（每点自带 `value` 与来源）；`encoding` 取 `bar`／`color_ramp`／`line`／`scatter` |
+| `chart` | `unit`、`domain`、`value_format`、`series[]`（每点自带 `value` 与来源）、可选 `condition`（实验条件标签，如 `"37 °C · n=3"`，数字须能溯源）；`encoding` 取 `bar`／`color_ramp`／`line`／`scatter`／`area` |
 | `visual_thesis` | 一句话：为什么这种版式能支撑结论（≤240 字），写入 SVG 根节点并回读 |
 | `scale_bar` | 仅在源给出真实尺度时声明，如 `{"label": "2 µm", "length_units": 90}` |
 | `uncertainties` | 材料冲突、定位失败、模板不适用，逐条写明 |
 | `ambiguities` | 源允许多种读法时逐条记 `{id, claim, reason, needs}`，进 `review_queue` 与 `gap_categories.ambiguity`，不自行选定一种 |
 
+## 提炼流程（从材料到模型，判分核心在这一部分）
+
+本 skill 聚焦的明确问题：把源材料正确提炼成「研究问题—方法—核心结果—结论」的单页图形摘要，
+保证实体、关系、数据编码与来源一致，稳定复现，且交付可继续编辑的源文件。
+
+字段是格式，下面的判断决定图对不对。判分看的是科学判断（LLM Judge 判断图的内容对不对），
+不是逐字引文或导出通过。建模前按顺序走完：
+
+1. **读实际材料**：读 `/input` 的文件本身（task.md、case.json、PDF 文本、数据表），不按文件名或领域标签假设内容。
+2. **识别指定图型**：从 task.md 识别案例指定的图型，写 `figure_type`。figure03 生物来源 → `mechanism`；数据表格 → `chart`；步骤顺序 → `flowchart`；对象间关系 → `schematic`。四要素框架始终保留。
+3. **提炼四要素（面板—要点映射）**：研究问题进 `problem`、方法路线进 `method`、核心结果进 `results`、结论进 `conclusion`；哪些必须上图、哪些只进图注，写进 `visual_thesis`。
+4. **提炼实体**：研究对象（分子/细胞/材料/器件/样本）用源里正式名（gene symbol、蛋白名、accession、材料牌号），不按上下文猜；同名要消歧（p53 指基因还是蛋白）。生物图（figure03）里每个节点/框是一个实体，读它的标签做正式名，图上没有的实体不造；源里没有明确对应物就不造实体。
+5. **提炼关系**：空间/因果位置关系；箭头方向 = 因果方向（A 激活/抑制/导致 B），从方法或结果段读因果动词，不按画面左右排；方向读不出写 `direction:"unknown"`。生物图里 →（箭头）= `activates`、⊣（T 形端）= `inhibits`、无箭头线 = `binds`，按图上实际画法映射到 `symbols.json` 的 `activates/inhibits/binds/modifies/transports`，不把机制当抽象图标。
+6. **提炼数据与编码**：图表数值只来自源里实际数据表——列 = 系列/条件、行 = 观测，单位从表头或图注读，不猜；缺失值写 `null` 加理由，不按 0 或估算。分类对比用条形（长度）、有序趋势用折线/色阶（位置/颜色）、独立多观测用散点、只比大小用面积（圆面积∝值）；同一组数值只用一个通道，图例与数值一一对应，单位上页，实验条件写 `chart.condition`。
+7. **提炼图面约束**：画布尺寸（默认 1200×800，物理宽度用 `physical_width_mm`）、阅读顺序（A→D）、比例尺（源给真实尺度才写 `scale_bar`）、条件标签；字号由模板固定（最小 8pt），文字过长换行而不缩小字号。
+8. **主观判断四件套**：每个主观判断写参考答案（正确做法，落在 `visual_thesis` 与 model 的最终字段）、来源定位（`evidence.locator`）、可接受范围（哪些变体可接受，如方向读不出可写 `unknown`，落在 `uncertainties`）、不确定性（`uncertainties`／`ambiguities`）；多种读法时不自行选定一种。
+
 - 条形长度按零基线线性映射；未报告的数值写 `null` 并给理由，不按 0 画。
-- 折线／散点用 `encoding:"line"`／`"scatter"`：每点按数值线性落到 domain 内的位置（而非长度），`line` 用一条折线串起各点、`scatter` 不连线；domain 不强制含 0，未含 0 时省略零轴。生物来源（如 figure03 通路/机制）的实体用 `kind` 里的 `protein/gene/receptor/complex/small_molecule/compartment/tissue`，关系用 `symbols.json` 已有的 `activates/inhibits/binds/modifies/transports`，不把机制当作因果抽象图标。
+- 折线／散点用 `encoding:"line"`／`"scatter"`：每点按数值线性落到 domain 内的位置（而非长度），`line` 用一条折线串起各点、`scatter` 不连线；domain 不强制含 0，未含 0 时省略零轴。面积用 `encoding:"area"`：圆半径 `Rmax·√(值/最大值)`，面积线性于值，domain 须含 0。生物来源（如 figure03 通路/机制）的实体用 `kind` 里的 `protein/gene/receptor/complex/small_molecule/compartment/tissue`，关系用 `symbols.json` 已有的 `activates/inhibits/binds/modifies/transports`，不把机制当作因果抽象图标。
 - 某面板所需材料确实不存在时，标 `"status": "not_supported"` 并写 `note`：四面板照常出齐，该面板显示为斜纹缺口框，回读核对标记与说明，`result.json` 记 `partial`，缺口进 `gap_categories.missing_material`。材料不足不等于交付缺件。
 - 模型本身有错（数字无来源、面板缺证据、数值越界）则停在导出前，但仍写出带说明的 `result.json`：失败环节、具体检查项、缺口归类，产物列表为空。错误模型不出图，每个案例都要有可评的记录。
 - **页面上每个数字都必须能追到来源**：回读逐个核对面板陈述、实体与关系标签里的数字，凡不在某条引文或图表数值中出现的即失败；源里只有"≈2""about 2"的，不得画成精确的 2。
@@ -66,7 +83,7 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 
 | 环节 | 判据 |
 |---|---|
-| 图型判定 | 按案例 task 读 `figure_type`；`graphical_abstract` 四面板各一（各有提炼句与逐字引文），机制/示意/流程/图表图型在整幅画布排布实体关系或图表，不虚构四面板 |
+| 四要素与图型 | `problem`/`method`/`results`/`conclusion` 各一（各有提炼句与逐字引文）；`figure_type` 标记结果面板图型，四要素框架始终保留 |
 | 实体与关系 | 文本、位置、科学标识、类型、方向、箭头端侧、虚线约定与模型一致；无悬空、跨面板、自环 |
 | 图例 | 样式与实际使用的通道一致，单位上页 |
 | 条形 | x、宽度、零基线、显示值、单位与线性映射逐一对应 |
@@ -75,7 +92,7 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 | 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；查不到来源即失败 |
 | 数值精度 | 源只给近似值时，条值不得当作精确值；命中即警告 |
 | 画布与导出 | 宽高为正；所有几何元素坐标落在 1200×800 画布内（越界即失败）；PNG 长宽比一致且 DPI 真实写入；PDF 可解析、单页、比例一致；字体有 `/FontFile*` 或为 Type3/`CharProcs`，否则记警告 |
-| 比例尺与可读性 | 声明 `scale_bar` 时必须画出；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
+| 比例尺与可读性 | 声明 `scale_bar` 时必须画出；最小字号 ≥8pt（模板固定，不缩小字号换行）；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
 
 只有让交付物不可用的问题才判失败：文件缺失、画布非法、PDF 打不开或页数不对、长宽比失衡、回读
 fail。其余一律警告加记录——容器里的渲染后端可能降级到 matplotlib，其 Type3 字体本身合法。

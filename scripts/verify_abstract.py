@@ -12,7 +12,8 @@ from pathlib import Path
 
 from abstract_lib import (
     ROLES, ROLE_INFO, PANEL_BOXES, TRACK_X_OFFSET, TRACK_W, GENERATOR,
-    CANVAS_W, CANVAS_H, FIGURE_TYPES, RAMP_X_OFFSET, RAMP_W, RAMP_STRIP_H,
+    CANVAS_W, CANVAS_H, RAMP_X_OFFSET, RAMP_W, RAMP_STRIP_H, area_radius,
+    FIGURE_TYPES,
     chart_geometry, chart_row_y, entity_box, load_abstract, load_symbols,
     ramp_colour, ramp_cx, report, value_text, wrap_entity, wrap_statement,
 )
@@ -84,7 +85,7 @@ def index_svg(path):
             }
         if el.get("data-series-id"):
             bar = next((c for c in children if tag(c) == "rect" and c.get("data-role") == "data-bar"), None)
-            point = next((c for c in children if tag(c) == "circle" and c.get("data-role") in ("line-point", "scatter-point")), None)
+            point = next((c for c in children if tag(c) == "circle" and c.get("data-role") in ("line-point", "scatter-point", "area-disc")), None)
             texts = [c.text or "" for c in children if tag(c) == "text" and c.get("data-role") == "series-value"]
             if bar is not None:
                 series[el.get("data-series-id")] = {
@@ -99,8 +100,9 @@ def index_svg(path):
                 series[el.get("data-series-id")] = {
                     "value": el.get("data-value"), "color": el.get("data-color"),
                     "label": el.get("data-label"), "quote": el.get("data-evidence-quote"),
-                    "point_x": float(point.get("data-x")),
+                    "point_x": float(point.get("data-x")) if point.get("data-x") is not None else None,
                     "point_cx": float(point.get("cx")),
+                    "disc_r": float(point.get("data-r")) if point.get("data-r") is not None else None,
                     "rendered_value": texts[0] if texts else "",
                 }
         if el.get("data-legend-series-id"):
@@ -235,11 +237,10 @@ def verify(model, path, symbols):
     else:
         row("visual_thesis", "root metadata", True,
             "not declared in the model; figure choice stays unstated")
+    row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
     figure_type = model.get("figure_type", "graphical_abstract")
-    if figure_type == "graphical_abstract":
-        row("four_panels", "problem/method/results/conclusion", set(panels) == set(ROLES), f"read {list(panels)}")
-    else:
-        row("figure_type", figure_type, figure_type in FIGURE_TYPES, f"non-four-panel figure type {figure_type}")
+    row("figure_type", figure_type, figure_type in FIGURE_TYPES,
+        "figure type marks what the results panel expresses; four elements stay intact")
     verify_numeric_provenance(root, model, row)
     for panel in sorted(model["panels"], key=lambda p: ROLES.index(p["role"])):
         role = panel["role"]
@@ -275,11 +276,11 @@ def verify(model, path, symbols):
         n = nodes[eid]
         ok = n["label"] == entity["label"] and n["texts"] == wrap_entity(entity)
         row("entity_coverage", eid, ok, f"data-label={n['label']!r}; text={n['texts']!r}")
-        expected_panel = entity.get("panel") or ("results" if figure_type != "graphical_abstract" else entity["panel"])
+        expected_panel = entity.get("panel") or "results"
         row("entity_location", eid,
             n["panel"] == expected_panel and n["slot"] == str(entity["slot"]) and
             all(abs(a - b) < 0.011 for a, b in zip(
-                (n["box"].x, n["box"].y, n["box"].w, n["box"].h), entity_box(entity, figure_type))),
+                (n["box"].x, n["box"].y, n["box"].w, n["box"].h), entity_box(entity))),
             "panel slot and computed rectangle match")
         row("entity_evidence", eid, n["evidence_quote"] == entity.get("evidence", {}).get("quote"),
             "element source quote retained")
@@ -387,6 +388,15 @@ def verify(model, path, symbols):
                        and chart_el.get("data-encoding") == encoding)
             row("chart_scale_definition", chart["id"], spec_ok,
                 f"unit, domain and linear transform are preserved for {encoding}")
+        elif encoding == "area":
+            spec_ok = (chart_el is not None
+                       and chart_el.get("data-unit") == chart["unit"]
+                       and is_number_like(chart_el.get("data-domain-min"), chart["domain"][0])
+                       and is_number_like(chart_el.get("data-domain-max"), chart["domain"][1])
+                       and chart_el.get("data-transform") == "area-sqrt"
+                       and chart_el.get("data-area-origin") == "zero")
+            row("chart_scale_definition", chart["id"], spec_ok,
+                "unit, domain, area-sqrt transform and zero-area origin are preserved")
         else:
             spec_ok = (chart_el is not None
                        and chart_el.get("data-unit") == chart["unit"]
@@ -398,6 +408,15 @@ def verify(model, path, symbols):
         axis_unit = next((el.text or "" for el in root.iter()
                           if tag(el) == "text" and el.get("data-role") == "axis-unit"), "")
         row("chart_unit", chart["id"], axis_unit == chart["unit"], f"axis unit={axis_unit!r}")
+        cond = chart.get("condition")
+        cond_el = next((el.text or "" for el in root.iter()
+                        if tag(el) == "text" and el.get("data-role") == "condition-label"), None)
+        if cond:
+            row("chart_condition", chart["id"], cond_el == f"Conditions: {str(cond).strip()}",
+                f"rendered condition label={cond_el!r}")
+        else:
+            row("chart_condition", chart["id"], cond_el is None,
+                "no condition declared; no condition label rendered")
         expected_panel_x = PANEL_BOXES["results"][0]
         if encoding == "color_ramp":
             verify_colour_ramp(row, chart, ramp, legends, expected_panel_x)
@@ -419,6 +438,11 @@ def verify(model, path, symbols):
                     row("data_position", sid,
                         abs(got["point_x"] - expected_x) < 0.011 and abs(got["point_cx"] - expected_x) < 0.011,
                         f"point x={got['point_x']:.3f}; expected value-position {expected_x:.3f}")
+                elif encoding == "area":
+                    expected_r = area_radius(s["value"], chart["domain"])
+                    row("data_area", sid,
+                        got.get("disc_r") is not None and abs(float(got["disc_r"]) - expected_r) < 0.011,
+                        f"disc r={got.get('disc_r')}; expected sqrt(value/vmax)*Rmax = {expected_r:.3f}")
                 else:
                     expected_x = expected_panel_x + bx
                     row("data_length", sid,
@@ -460,6 +484,18 @@ def verify(model, path, symbols):
             overflow.append(el.get("id") or el.get("data-role") or tag(el))
     row("canvas_overflow", "geometry", not overflow,
         f"elements outside the {CANVAS_W:.0f}x{CANVAS_H:.0f} canvas: {overflow[:6]}")
+    min_font = None
+    for el in root.iter():
+        if not isinstance(el.tag, str) or tag(el) != "text":
+            continue
+        try:
+            size = float(el.get("font-size"))
+        except (TypeError, ValueError):
+            continue
+        if min_font is None or size < min_font:
+            min_font = size
+    row("min_font_size", "legibility", min_font is None or min_font >= 8.0,
+        f"smallest rendered text is {min_font if min_font is not None else 'n/a'}pt; template floor is 8pt")
     fails = sum(c["status"] == "fail" for c in checks)
     warns = sum(c["status"] == "warn" for c in checks)
     return {"status": "pass" if fails == 0 else "fail",

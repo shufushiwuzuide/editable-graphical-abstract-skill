@@ -50,7 +50,7 @@ NODE_HGAP = 46.0
 LANE_HGAP = 220.0
 MARGIN = 44.0
 NODE_MAX_W = 260.0
-ARROW_SHORTEN = 11.0
+ARROW_SHORTEN = 8.0
 
 
 # ---------------------------------------------------------------- utilities

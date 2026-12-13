@@ -4,18 +4,19 @@
 再编造一个事后模型。科学判断由 Agent 对照实际材料完成；这里定义的次坐标/槽位只是明确
 的版式选择，不是材料提供的实验事实。
 
-## 图型（`figure_type`）
+## 四要素骨架与结果表达
 
-顶层 `figure_type` 决定版面，取 `graphical_abstract`（缺省）／`mechanism`／`schematic`／
-`flowchart`／`chart`。由案例 task 判定，不能把机制图/流程图/数据图表硬套四面板。
+四要素单页摘要是唯一骨架：`problem / method / results / conclusion` 四面板固定。顶层 `figure_type`
+标记**结果面板用哪种图型表达**（从案例 task 识别），不是脱离四要素的独立图型：
 
-- `graphical_abstract`：四面板（见下），实体归属面板，chart 在 results 面板内。
-- `mechanism`／`schematic`／`flowchart`：实体关系图，在整幅画布按 `slot`（0–11，4 列×3 行）排布，
-  `panels` 可为空，实体不要求 `panel`；关系在同一画布内，不跨面板。
-- `chart`：数据图表为主，`entities`／`relations`／`panels` 可为空，只画 `chart`。
+- `graphical_abstract`（缺省）：四要素摘要，结果面板用文字 + 可选图表；
+- `mechanism`：生物通路（`entities` 生物 `kind` + `relations` 的 `activates/inhibits/binds/modifies/transports` + `groups` 区室/膜），实体默认落在 `results` 面板；
+- `schematic`：示意图（通用实体 + 关系）；
+- `flowchart`：流程图（步骤实体 + `precedes` 顺序关系）；
+- `chart`：数据图表（`chart` 的 `bar`/`line`/`scatter`/`color_ramp`/`area`，固定在 `results` 面板）。
 
-非四面板图型同样要求逐字 `evidence`、数字溯源和可编辑导出，只是不再虚构问题/方法/
-结论三格。某图型的材料不完整时仍写 `partial` 并在 `gap_categories` 记限制。
+所有表达同样要求逐字 `evidence`、数字溯源和可编辑导出。某表达的材料不完整时仍写 `partial`
+并在 `gap_categories` 记限制。
 
 ## 四面板
 
@@ -145,6 +146,20 @@
 - 每个 series 必须有固定 `#RRGGBB` 颜色和独立数值引文；折线／散点最多容纳 8 个点。
 - 每点位置与 `chart_geometry` 的 value_x 一致，回读以 `data_position` 核对（容差 0.011）。
 - 折线只是把有序点串起来，不暗示相邻点之间存在源里未给出的插值；分类色不得充当数值色阶。
+
+## 面积编码（只比大小）
+
+`chart.encoding` 取 `"area"` 时，每个 series 的数值编码为圆的**面积**：半径 `Rmax·√(值/domain 最大值)`，
+面积与数值成正比。它适用于一组同量纲数值只需要比较"谁大谁小、差多少"的情形，不表示方向或趋势。
+
+- `domain` 必须有限递增且**包含 0**（零值坍缩为零面积），与条形一致。
+- 每个 series 必须有固定 `#RRGGBB` 颜色和独立数值引文；面积最多 3 个圆。
+- 圆半径由 `area_radius`（渲染与回读共用）决定，回读以 `data_area` 核对（容差 0.011）。
+
+## 条件标签
+
+`chart.condition` 是可选实验条件标注（如 `"37 °C · n=3"`），渲染在结果面板底部，
+回读以 `chart_condition` 核对。条件里的每个数字同样要能追到来源（数字溯源覆盖条件标签）。
 
 ## 色阶编码（连续变量）
 
