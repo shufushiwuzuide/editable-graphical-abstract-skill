@@ -234,7 +234,7 @@ def classify(path):
         return "pdf"
     if ext in (".md", ".markdown"):
         return "markdown"
-    if ext in (".txt", ".tex", ".bib"):
+    if ext in (".txt", ".tex", ".bib", ".csv", ".tsv"):
         return "text"
     if ext == ".docx":
         return "docx"
