@@ -51,12 +51,37 @@ def load(path):
 ROLE_HINTS = (
     (("png", "raster", "bitmap", "image"), "png"),
     (("pdf", "vector"), "pdf"),
+    # "spec"/"model" must precede "figure" so figure_spec maps to the model, not the SVG
+    (("spec", "model", "schema"), "spec"),
     (("svg", "editable", "source_figure", "figure"), "svg"),
-    (("record", "change", "sources_and_changes", "provenance", "manifest"), "manifest"),
+    (("table", "data", "curve", "series"), "table"),
+    (("evidence", "record", "change", "sources_and_changes", "provenance", "manifest"), "manifest"),
 )
 
 
-def fill_contract(result_path, png, pdf, svg, manifest, unsupported=None):
+def export_chart_table(model_path, outdir):
+    """Dump the plotted chart numbers to a CSV so a contract field like
+    ``..._table`` or ``data`` can be filled with the actual source values rather
+    than left null. Only writes when the model carries a chart series."""
+    model = load(model_path)
+    chart = model.get("chart") or {}
+    series = [s for s in (chart.get("series") or []) if isinstance(s, dict)]
+    if not series:
+        return None
+    import csv
+    path = os.path.join(outdir, "chart_data.csv")
+    unit = chart.get("unit") or ""
+    condition = chart.get("condition") or ""
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["id", "label", "value", "unit", "condition"])
+        for s in series:
+            w.writerow([s.get("id", ""), s.get("label", ""), s.get("value", ""),
+                        unit, condition])
+    return path
+
+
+def fill_contract(result_path, png, pdf, svg, manifest, unsupported=None, table=None, spec=None):
     """Point every contract field at a real artifact instead of leaving a placeholder.
 
     The task asks for an editable source, exports and a source/change record. When those
@@ -70,7 +95,8 @@ def fill_contract(result_path, png, pdf, svg, manifest, unsupported=None):
         res = json.load(open(result_path, encoding="utf-8"))
     except json.JSONDecodeError:
         return {"status": "unreadable"}
-    paths = {"png": png, "pdf": pdf, "svg": svg, "manifest": manifest}
+    paths = {"png": png, "pdf": pdf, "svg": svg, "manifest": manifest,
+             "table": table, "spec": spec}
     reasons = res.get("null_reasons") or {}
     filled, still_null = [], []
     contract_keys = [k for k in res.keys()
@@ -152,7 +178,8 @@ def coverage_report(model_path, manifest_doc, filled, still_null):
             "template_limit": still_null,          # the template cannot express it
             "missing_material": [p.get("role") for p in panels
                                  if p.get("status") == "not_supported"],
-            "unresolved_locator": [],              # a claim exists but cannot be pinned
+            "unresolved_locator": ["%s @ %s" % (u.get("source") or "", u.get("locator") or "")
+                                   for u in (manifest_doc or {}).get("unresolved_locators") or []],
             "ambiguity": [str(a.get("id") or a.get("claim") or "?")
                           for a in (model.get("ambiguities") or []) if isinstance(a, dict)],
             "tool_failure": [],                    # a stage failed; see stages
@@ -173,16 +200,19 @@ def review_queue(model_path, manifest_doc, still_null, reasons):
         if p.get("status") == "not_supported":
             queue.append({"item": f"panel:{p.get('role')}", "state": "missing_material",
                           "reason": p.get("note") or "",
-                          "needs": "source material covering this panel"})
+                          "needs": "source material covering this panel",
+                          "blocking": True})
     for key in still_null or []:
         queue.append({"item": f"contract:{key}", "state": "template_limit",
                       "reason": str((reasons or {}).get(key) or ""),
-                      "needs": "an artifact of this kind, or a narrower contract"})
+                      "needs": "an artifact of this kind, or a narrower contract",
+                      "blocking": True})
     for amb in model.get("ambiguities") or []:
         if isinstance(amb, dict):
             queue.append({"item": f"ambiguity:{amb.get('id') or amb.get('claim') or '?'}",
                           "state": "ambiguity", "reason": str(amb.get("reason") or ""),
-                          "needs": str(amb.get("needs") or "author decision between readings")})
+                          "needs": str(amb.get("needs") or "author decision between readings"),
+                          "blocking": False})
     conf = None
     for c in (manifest_doc or {}).get("confirmations") or []:
         if isinstance(c, dict) and c.get("state") not in (None, "confirmed", "all_confirmed"):
@@ -191,7 +221,8 @@ def review_queue(model_path, manifest_doc, still_null, reasons):
     if conf:
         queue.append({"item": "confirmation", "state": "pending_human_review",
                       "reason": str(conf.get("state") or ""),
-                      "needs": "reviewer sign-off recorded in the manifest"})
+                      "needs": "reviewer sign-off recorded in the manifest",
+                      "blocking": False})
     return queue
 
 
@@ -205,8 +236,12 @@ def write_coverage(result_path, cov, queue=None):
     res["coverage"] = cov
     if queue is not None:
         res["review_queue"] = queue
-        if queue and res.get("status") == "completed":
-            res["status"] = "partial"  # an open item means the case is not closed
+        # only material gaps and unfilled contract fields close the case; a recorded
+        # ambiguity or a pending human sign-off is kept visible but does not degrade
+        # an otherwise complete deliverable to "partial"
+        blocking = [q for q in queue if q.get("blocking", True)]
+        if blocking and res.get("status") == "completed":
+            res["status"] = "partial"
     with open(result_path, "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False, indent=2)
     return cov
@@ -307,6 +342,10 @@ def main():
         return 1
 
     shutil.copyfile(work_svg, out_svg)
+    # the editable spec is also a deliverable: it is the source the figure is rebuilt from
+    spec_out = os.path.join(args.outdir, "model.json")
+    if os.path.isfile(args.model) and os.path.abspath(args.model) != os.path.abspath(spec_out):
+        shutil.copyfile(args.model, spec_out)
     export_args = [out_svg, "-o", args.outdir]
     if not args.skip_pdf:
         export_args.append("--pdf")
@@ -314,6 +353,7 @@ def main():
 
     png = os.path.join(args.outdir, "abstract_300dpi.png")
     pdf = os.path.join(args.outdir, "abstract.pdf")
+    chart_table = export_chart_table(args.model, args.outdir)
     audit_args = ["--svg", out_svg, "--model", args.model,
                   "--out", os.path.join(args.work, "deliverable.json")]
     if os.path.isfile(png):
@@ -327,6 +367,10 @@ def main():
                 "--outputs", args.outdir, "--work", args.work]
     if args.inputs:
         man_args += ["--inputs", args.inputs]
+    # evidence quotes are verified against the probe inventory when it exists
+    inv = os.path.join(args.work, "inventory.json")
+    if os.path.isfile(inv):
+        man_args += ["--inventory", inv]
     if args.result and os.path.isfile(args.result):
         man_args += ["--result", args.result]
     stages["manifest"] = run_step("make_manifest.py", man_args)
@@ -343,7 +387,8 @@ def main():
 
     gaps = [p.get("role") for p in (load(args.model).get("panels") or [])
             if p.get("status") == "not_supported"]
-    filled = (fill_contract(args.result, png, pdf, out_svg, delivered_manifest, unsupported=gaps)
+    filled = (fill_contract(args.result, png, pdf, out_svg, delivered_manifest,
+                            unsupported=gaps, table=chart_table, spec=spec_out)
               if args.result else None)
     det = determinism(args.model, args.work)
 
