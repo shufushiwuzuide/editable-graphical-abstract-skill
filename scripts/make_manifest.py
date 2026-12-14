@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 ROLE_BY_EXT = {
@@ -69,6 +70,48 @@ CONFIRM_CHECKS = [
 ]
 
 
+def _norm(s):
+    return re.sub(r"\s+", " ", (s or "")).strip().lower()
+
+
+def build_source_corpus(inventory):
+    """Flatten the probe inventory into (normalised text, path, locator) chunks.
+
+    A quote counts as verified only when its normalised text is a substring of an actual
+    material chunk. Whitespace is collapsed so PDF line-wrapping does not cause false
+    misses; JSON payloads are re-serialised so table values stay matchable.
+    """
+    corpus = []
+    for f in (inventory or {}).get("files") or []:
+        path = f.get("path") or ""
+        chunks = []
+        for p in f.get("pages") or []:
+            if p.get("text"):
+                chunks.append((p["text"], "page %s" % p.get("page")))
+        for s in f.get("sections") or []:
+            if s.get("text"):
+                chunks.append((s["text"], s.get("locator") or s.get("heading") or ""))
+        if f.get("payload") is not None:
+            try:
+                chunks.append((json.dumps(f["payload"], ensure_ascii=False), "json payload"))
+            except (TypeError, ValueError):
+                chunks.append((str(f["payload"]), "json payload"))
+        for text, loc in chunks:
+            corpus.append((_norm(text), path, loc))
+    return corpus
+
+
+def resolve_quote(quote, corpus):
+    """Verify a quote against the actual material text, not its declared label."""
+    q = _norm(quote)
+    if not q:
+        return {"resolved": "missing"}
+    for norm_text, path, loc in corpus:
+        if q in norm_text:
+            return {"resolved": "verified", "source": path, "locator": loc}
+    return {"resolved": "unresolved"}
+
+
 def load_confirmations(path):
     """A human confirmation record, or an explicit pending list.
 
@@ -107,7 +150,7 @@ def load_confirmations(path):
             "required_checks": CONFIRM_CHECKS}
 
 
-def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None):
+def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None, inventory=None):
     entries = []
     for base, label in ((outputs, "outputs"), (work, "work")):
         if not base or not os.path.isdir(base):
@@ -137,6 +180,8 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
             model = {}
         visual_thesis = (model.get("visual_thesis") or "").strip() or None
         seen = set()
+        unresolved = []
+        corpus = build_source_corpus(inventory) if inventory else []
 
         def collect(ev):
             if not isinstance(ev, dict):
@@ -144,12 +189,21 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
             src = ev.get("source") or ""
             loc = ev.get("locator") or ""
             quote = (ev.get("quote") or "")[:80]
-            key = (src, loc)
+            key = (src, loc, quote)
             if key in seen:
                 return
             seen.add(key)
+            if not src:
+                state = "missing"
+            elif corpus and resolve_quote(ev.get("quote"), corpus)["resolved"] == "verified":
+                state = "verified"
+            elif corpus:
+                state = "declared"
+                unresolved.append({"source": src, "locator": loc, "quote_head": quote})
+            else:
+                state = "declared"  # no inventory available: cannot verify, so say so
             sources.append({"source": src, "locator": loc, "quote_head": quote,
-                            "resolved": "declared" if src else "missing"})
+                            "resolved": state})
 
         for panel in model.get("panels") or []:
             collect(panel.get("evidence"))
@@ -259,6 +313,11 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
         },
         "sources": sources,
         "source_count": len(sources),
+        "source_resolution": {
+            s: sum(1 for e in sources if e["resolved"] == s)
+            for s in ("verified", "declared", "missing")
+        },
+        "unresolved_locators": unresolved,
         "data_mapping": data_mapping,
         "input_files": input_files,
         "input_count": len(input_files),
@@ -305,6 +364,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--inputs", default=None, help="directory of input materials; hashed as a version fingerprint")
     ap.add_argument("--confirm", default=None, help="confirm.json written after opening the export")
+    ap.add_argument("--inventory", default=None,
+                    help="probe inventory.json; when given, evidence quotes are verified "
+                         "against the actual material text")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
 
@@ -316,8 +378,14 @@ def main():
         return 0 if not problems else 1
 
     confirm_path = args.confirm or (os.path.join(args.work, "confirm.json") if args.work else None)
+    inventory = None
+    if args.inventory and os.path.isfile(args.inventory):
+        try:
+            inventory = json.load(open(args.inventory, encoding="utf-8"))
+        except json.JSONDecodeError:
+            inventory = None
     doc = build(args.outputs, args.work, args.model, args.result,
-                inputs=args.inputs, confirm_path=confirm_path)
+                inputs=args.inputs, confirm_path=confirm_path, inventory=inventory)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=2, sort_keys=True)
