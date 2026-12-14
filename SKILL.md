@@ -28,13 +28,14 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 
 `abstract.py` 是唯一入口，阶段取 `probe`／`init`／`build`／`verify`／`export`／`check`／`edit`，
 各阶段自带 `--help`。`build` 一次完成：渲染 → 回读（失败即停，不导出坏图）→ 导出 PNG/PDF →
-交付物审计 → 清单 → 契约核对，并把契约字段填成实际产物路径、连渲两次比对字节确认确定性、
-把待人工决定项写进 `review_queue`。`--run-case-checks` 按名序执行 `/input` 下的 `check_*.py`、
-`verify_*.py`。
+交付物审计 → 清单 → 契约核对，并把契约字段填成实际产物路径、图表数据导出成 `chart_data.csv`
+填数据表类契约字段（如 `*_table`／`data`）、连渲两次比对字节确认确定性、把待人工决定项写进
+`review_queue`。`--run-case-checks` 按名序执行 `/input` 下的 `check_*.py`、`verify_*.py`。
 
-状态四值：`completed`（契约全填、无待决项）、`partial`（有缺口或待审项，逐条列在 `review_queue`）、
-`unable`（材料读不出，`probe --result` 直接写）、`failed`（模型有错）。待决项存在时即使契约填满
-也不标 `completed`。
+状态四值：`completed`（契约全填、无阻断缺口）、`partial`（有阻断缺口：材料缺失或契约字段未填）、
+`unable`（材料读不出，`probe --result` 直接写）、`failed`（模型有错）。主观歧义与人工确认待审
+记录在 `review_queue`／`uncertainty` 但**不**阻断 `completed`；只有材料缺失与契约字段未填才降级
+`partial`。
 
 ## 模型要点
 
@@ -89,16 +90,17 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 | 条形 | x、宽度、零基线、显示值、单位与线性映射逐一对应 |
 | 折线／散点 | 每点位置按数值线性落入 domain，显示值、单位、来源与模型一致；`line` 折线串起各点、`scatter` 不连线 |
 | 色阶 | 色带端点、标记位置、填色、刻度与单位对应；填色偏离插值超 3/255 即失败 |
-| 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；查不到来源即失败 |
+| 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；查不到来源即失败；`build` 用 `probe` 的 `inventory.json` 把每条 `evidence.quote` 核对到实际材料文件，核对不到的记入 `unresolved_locators`（`source_resolution` 区分 verified/declared/missing；`declared` 只表示无法验证——可能是引文未逐字对应或材料提取有差异，需人工复核，不自动判为造假，也不阻断交付） |
 | 数值精度 | 源只给近似值时，条值不得当作精确值；命中即警告 |
 | 画布与导出 | 宽高为正；所有几何元素坐标落在 1200×800 画布内（越界即失败）；PNG 长宽比一致且 DPI 真实写入；PDF 可解析、单页、比例一致；字体有 `/FontFile*` 或为 Type3/`CharProcs`，否则记警告 |
-| 比例尺与可读性 | 声明 `scale_bar` 时必须画出；最小字号 ≥8pt（模板固定，不缩小字号换行）；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
+| 比例尺与可读性 | 声明 `scale_bar` 时必须画出；最小字号 ≥8pt（模板固定，不缩小字号换行）；文字前景对白底对比度 <4.5:1 记入 `uncertainty`；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
 
 只有让交付物不可用的问题才判失败：文件缺失、画布非法、PDF 打不开或页数不对、长宽比失衡、回读
 fail。其余一律警告加记录——容器里的渲染后端可能降级到 matplotlib，其 Type3 字体本身合法。
 
 自检：`python "$SKILL/scripts/smoke_test.py"` 对两个合成夹具跑建模→渲染→回读→负例→导出→确定性，
-`failed=0` 才算通过。
+`failed=0` 才算通过；`python "$SKILL/scripts/gain_check.py"` 注入 4 类科学缺陷（编造数字、缺证据、
+缺单位、悬空端点）并断言全部被拦截，证明验证门 fail-closed（判别性），不作为模型质量基准。
 
 ## 失败处置
 
