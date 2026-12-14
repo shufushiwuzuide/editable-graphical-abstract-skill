@@ -225,6 +225,25 @@ def scale_bar_check(svg_path, model):
             "missing_but_needed": bool(needs and not declared)}
 
 
+def text_contrast_check(svg_path):
+    """Warn when a text fill is so light it falls below WCAG AA (4.5:1) against the white
+    canvas; light text usually means a colour meant for a dark panel leaked onto a light one."""
+    import re
+    svg = open(svg_path, encoding="utf-8").read()
+    fills = set(re.findall(r'<text\b[^>]*\bfill="#([0-9a-fA-F]{6})"', svg))
+    fills |= set(re.findall(r'<text\b[^>]*style="[^"]*fill:\s*#([0-9a-fA-F]{6})', svg))
+    worst = None
+    for h in sorted(fills):
+        L = _luminance("#" + h)
+        if L is None:
+            continue
+        ratio = 1.05 / (L + 0.05)  # contrast against pure white
+        if worst is None or ratio < worst["ratio"]:
+            worst = {"color": "#" + h, "luminance": round(L, 3),
+                     "contrast_against_white": round(ratio, 2), "ratio": ratio}
+    return {"text_fill_count": len(fills), "worst_against_white": worst}
+
+
 def font_check(model):
     """Declared families vs the fonts actually installed on this machine."""
     declared = sorted({(model or {}).get("font_family")} - {None}) if (model or {}).get("font_family") else []
@@ -337,6 +356,11 @@ def main():
             chk("scale_bar_rendered", sb["rendered"] and sb["label_on_page"], sb)
         elif sb["missing_but_needed"]:
             warn("scale_bar_absent_for_physical_entities", sb)
+
+        tc = text_contrast_check(args.svg)
+        report["text_contrast"] = tc
+        if tc["worst_against_white"] and tc["worst_against_white"]["contrast_against_white"] < 4.5:
+            warn("text_contrast_below_aa", tc["worst_against_white"])
 
     hard = [f for f in report["failures"] if f["check"] in
             ("png_present", "pdf_present", "svg_present", "svg_canvas_positive",
