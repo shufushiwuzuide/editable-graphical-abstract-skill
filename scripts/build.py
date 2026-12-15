@@ -247,6 +247,58 @@ def write_coverage(result_path, cov, queue=None):
     return cov
 
 
+def three_class_uncertainty(model, cov, sources=None):
+    """Fold the recorded gaps and the agent's uncertainties into the task's three
+    named classes: material_missing / cannot_judge / run_failed. The task requires
+    these to be stated separately, so a flat string list is not enough.
+
+    Traceability is a hard requirement: a claim with no source locator at all is
+    ``material_missing``. A claim whose quote merely fails machine matching is
+    ``declared``, which stays a verification state in the manifest, not a gap."""
+    gap = (cov or {}).get("gap_categories") or {}
+    items = []
+    for role in gap.get("missing_material") or []:
+        items.append({"category": "material_missing",
+                      "note": "panel %s: required source material is absent" % role})
+    for s in (sources or []):
+        if isinstance(s, dict) and s.get("resolved") == "missing":
+            items.append({"category": "material_missing",
+                          "note": "a claim carries no source reference (locator: %s)"
+                                  % (s.get("locator") or "none")})
+    for u in gap.get("unresolved_locator") or []:
+        items.append({"category": "cannot_judge",
+                      "note": "locator not resolved: %s" % u})
+    for a in gap.get("ambiguity") or []:
+        items.append({"category": "cannot_judge", "note": "ambiguous reading: %s" % a})
+    for s in gap.get("source_conflict") or []:
+        items.append({"category": "cannot_judge", "note": "source conflict: %s" % s})
+    for t in gap.get("template_limit") or []:
+        items.append({"category": "cannot_judge",
+                      "note": "template cannot express: %s" % t})
+    for f in gap.get("tool_failure") or []:
+        items.append({"category": "run_failed", "note": "tool failure: %s" % f})
+    for u in (model or {}).get("uncertainties") or []:
+        if isinstance(u, dict):
+            cat = u.get("category") or u.get("kind") or "cannot_judge"
+            note = u.get("note") or u.get("claim") or u.get("reason") or str(u)
+            items.append({"category": cat, "note": note})
+        else:
+            items.append({"category": "cannot_judge", "note": str(u)})
+    return items
+
+
+def write_three_class_uncertainty(result_path, model, cov, sources=None):
+    if not result_path or not os.path.isfile(result_path):
+        return
+    try:
+        res = json.load(open(result_path, encoding="utf-8"))
+    except json.JSONDecodeError:
+        return
+    res["uncertainty"] = three_class_uncertainty(model, cov, sources)
+    with open(result_path, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, ensure_ascii=False, indent=2)
+
+
 def write_failure_result(result_path, outdir, stage, detail, gap="tool_failure"):
     """A failed run still owes the caller a labelled record.
 
@@ -414,6 +466,7 @@ def main():
                          (filled or {}).get("still_null") or [],
                          (filled or {}).get("null_reasons") or {})
     write_coverage(args.result, cov, queue)
+    write_three_class_uncertainty(args.result, load(args.model), cov, man.get("sources"))
     failed = [k for k, v in stages.items() if v != 0]
     summary = {
         "status": "ok" if not failed else "failed_stages",
