@@ -90,7 +90,7 @@ python "$SKILL/abstract.py" build --model /app/work/model.json \
 | 条形 | x、宽度、零基线、显示值、单位与线性映射逐一对应 |
 | 折线／散点 | 每点位置按数值线性落入 domain，显示值、单位、来源与模型一致；`line` 折线串起各点、`scatter` 不连线 |
 | 色阶 | 色带端点、标记位置、填色、刻度与单位对应；填色偏离插值超 3/255 即失败 |
-| 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；查不到来源即失败；`build` 用 `probe` 的 `inventory.json` 把每条 `evidence.quote` 核对到实际材料文件，核对不到的记入 `unresolved_locators`（`source_resolution` 区分 verified/declared/missing；`declared` 只表示无法验证——可能是引文未逐字对应或材料提取有差异，需人工复核，不自动判为造假，也不阻断交付） |
+| 数字溯源 | 页面上每个数字出现在某条引文或图表数值里；**完全没有来源定位即失败**（`missing`，进 `material_missing`）。`build` 用 `probe` 的 `inventory.json` 把每条 `evidence.quote` 核对到实际材料文件：有来源但无法逐字机器匹配记为 `declared`（`source_resolution` 区分 verified/declared/missing）。`declared` 只表示无法机器验证——可能是引文未逐字对应或材料提取有差异，需人工复核，不自动判为造假，也不阻断交付，且**不计入缺口**（判分靠科学判断，不靠逐字引文） |
 | 数值精度 | 源只给近似值时，条值不得当作精确值；命中即警告 |
 | 画布与导出 | 宽高为正；所有几何元素坐标落在 1200×800 画布内（越界即失败）；PNG 长宽比一致且 DPI 真实写入；PDF 可解析、单页、比例一致；字体有 `/FontFile*` 或为 Type3/`CharProcs`，否则记警告 |
 | 比例尺与可读性 | 声明 `scale_bar` 时必须画出；最小字号 ≥8pt（模板固定，不缩小字号换行）；文字前景对白底对比度 <4.5:1 记入 `uncertainty`；灰度与二色觉下过近、缺字体、物理实体无比例尺记入 `uncertainty`，不判失败 |
@@ -119,12 +119,15 @@ fail。其余一律警告加记录——容器里的渲染后端可能降级到 
 ## 结果与记录
 
 `result.json` 顶层必须出现 `output_contract` 的全部字段，并附 `case_id`、`status`、`sources`、
-`uncertainty`、`change_records`。状态由脚本按指标判定，不手写。
+`uncertainty`、`change_records`。状态由脚本按指标判定，不手写。`uncertainty` 由脚本按题面三类分别归类：
+`material_missing`（材料缺失）／`cannot_judge`（无法判断）／`run_failed`（运行失败），每项为
+`{"category": ..., "note": ...}`；三类缺口都进 `coverage.gap_categories` 且映射进 `uncertainty`，不靠文字自述代替。
 
 `result.json.coverage` 给出契约填充率、证据齐备率（带引文且带定位的断言占比）、来源与产物计数，
-以及六类缺口：`template_limit`（模板表达不了，脚本填）、`missing_material`（源里没有）、
-`unresolved_locator`（有断言但定不到位）、`ambiguity`（多种读法）、`source_conflict`（材料冲突）、
-`tool_failure`（环节失败）。缺口按类别列，不得删记录掩盖。
+以及缺口类别：`template_limit`（模板表达不了，脚本填）、`missing_material`（源里没有）、
+`unresolved_locator`（有断言但引文或定位为空）、`ambiguity`（多种读法）、`source_conflict`（材料冲突）、
+`tool_failure`（环节失败）。缺口按类别列，不得删记录掩盖。`source_resolution` 的 `declared`
+（引文无法机器验证）是验证状态而非缺口，只在 `manifest.json` 的 `sources` 里诚实记录，不进入 `coverage` 缺口。
 
 `manifest.json` 记录产物角色、sha256、输入材料版本指纹、来源条目、检查三态与人工确认状态。
 
