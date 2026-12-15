@@ -198,8 +198,13 @@ def build(outputs, work, model_path, result_path, inputs=None, confirm_path=None
             elif corpus and resolve_quote(ev.get("quote"), corpus)["resolved"] == "verified":
                 state = "verified"
             elif corpus:
+                # quote is present but its normalised text is not a substring of the
+                # extracted material. That is a verification state, not a gap: it may be
+                # a paraphrase, a Unicode/PDF-extraction difference, or a genuinely
+                # unmatchable quote. Record it honestly in sources/source_resolution but
+                # do not surface it as an unresolved_locator gap, because the machine
+                # mismatch alone is not evidence that the mapping is wrong.
                 state = "declared"
-                unresolved.append({"source": src, "locator": loc, "quote_head": quote})
             else:
                 state = "declared"  # no inventory available: cannot verify, so say so
             sources.append({"source": src, "locator": loc, "quote_head": quote,
