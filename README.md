@@ -55,6 +55,9 @@ CairoSVG/浏览器，使用 matplotlib/PIL 作受控降级；CJK 字体与实际
 | pdfplumber / pypdf | 可选 | — | 落到 `pdftotext`（poppler）；再缺则记 `status=error` 并说明 |
 | python-docx / python-pptx | 可选 | — | 该文件记 `status=warning` 并说明未解析 |
 
+可选后端按需安装：`python -m pip install pillow cairosvg matplotlib pdfplumber`。不安装也可运行——
+导出会沿 CairoSVG → 浏览器 → matplotlib → Pillow 降级，缺项记入 `backend_attempts`，不阻断交付。
+
 `symbols/symbols.json` 为本项目自建的关系类型词表（端标、线型、颜色），随包分发，无外部来源。
 `examples/` 下材料为本项目编写的合成夹具，不是真实研究或平台案例。
 
